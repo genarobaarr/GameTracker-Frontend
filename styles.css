@@ -295,6 +295,60 @@ footer {
   margin: .8rem 0 1.65rem;
 }
 
+.user-results {
+  margin: .8rem 0 1.65rem;
+}
+
+.user-results h2 {
+  margin: 0 0 .7rem;
+  font-size: 1.1rem;
+}
+
+.user-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+  gap: .75rem;
+}
+
+.user-card {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  min-width: 0;
+  padding: .8rem;
+  background: var(--surface);
+  border: 1px solid var(--separator);
+  border-radius: .55rem;
+}
+
+.user-avatar {
+  display: grid;
+  place-items: center;
+  flex: 0 0 2.65rem;
+  width: 2.65rem;
+  height: 2.65rem;
+  border-radius: 50%;
+  background: var(--accent);
+  color: white;
+  font-weight: 750;
+}
+
+.user-card-copy {
+  min-width: 0;
+}
+
+.user-card h3 {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: .95rem;
+}
+
+.user-card p {
+  margin: .2rem 0 0;
+  overflow-wrap: anywhere;
+  font-size: .85rem;
+}
+
 .shelf h2 {
   margin: 0 0 .7rem;
   font-size: 1.1rem;

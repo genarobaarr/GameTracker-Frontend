@@ -35,3 +35,5 @@ export async function api(path, { method = 'GET', body, signal, query, auth = tr
 }
 
 export const items = result => result?.results ?? [];
+
+export const data = result => result?.data ?? [];

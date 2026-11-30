@@ -1,4 +1,4 @@
-import { items } from '../../domain/api.js';
+import { data, items } from '../../domain/api.js';
 import { session } from '../../domain/session.js';
 import { action, el, link, muted, title } from '../components.js';
 
@@ -29,13 +29,39 @@ function shelf(heading, games, term) {
     games.length ? el('div', { class: 'shelf-controls' }, previous, track, next) : muted('No se encontraron juegos.'));
 }
 
+function initials(user) {
+  const value = user.name?.trim() || user.username?.trim() || '?';
+  return value.split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase();
+}
+
+function userCard(user) {
+  return el('article', { class: 'user-card' },
+    el('div', { class: 'user-avatar', 'aria-hidden': 'true' }, initials(user)),
+    el('div', { class: 'user-card-copy' },
+      el('h3', {}, user.name || user.username || 'Usuario'),
+      user.username && el('p', { class: 'muted' }, '@' + user.username)));
+}
+
+function userResults(heading, users) {
+  return el('section', { class: 'user-results' },
+    el('h2', {}, heading),
+    users.length ? el('div', { class: 'user-grid' }, users.map(userCard)) : muted('No se encontraron usuarios.'));
+}
+
 export async function home({ get, query }) {
   const q = query.get('q')?.trim();
   const heading = el('div', { class: 'hero' }, title('GameTracker'),
     !session.user.emailVerified && link('Verificar correo electrónico', 'verify'));
   if (q) {
-    const games = items(await get('games/search', { q, limit: 24 }));
-    return [heading, link('Volver al catálogo', 'home'), shelf('Resultados para «' + q + '»', games, q)];
+    const [usersResult, gamesResult] = await Promise.all([
+      get('auth/users/search', { q, limit: 12 }),
+      get('games/search', { q, limit: 24 })
+    ]);
+    const users = data(usersResult);
+    const games = items(gamesResult);
+    return [heading, link('Volver al catálogo', 'home'),
+      userResults('Usuarios para «' + q + '»', users),
+      shelf('Juegos para «' + q + '»', games, q)];
   }
   const popular = items(await get('games/popular', { limit: 24 }));
   const rated = popular.filter(game => (game.totalRating ?? game.rating) != null)

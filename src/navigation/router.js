@@ -31,7 +31,7 @@ export function startRouter(header, content) {
       const q = new FormData(event.currentTarget).get('q').trim();
       go(q ? 'home?q=' + segment(q) : 'home');
     } }, el('input', { name: 'q', type: 'search', value: key === 'home' ? query.get('q') || '' : '',
-      placeholder: 'Buscar un juego', 'aria-label': 'Buscar un juego', maxlength: 100 }),
+      placeholder: 'Buscar juegos o usuarios', 'aria-label': 'Buscar juegos o usuarios', maxlength: 100 }),
     el('button', { class: 'secondary', type: 'submit' }, 'Buscar'));
     header.replaceChildren(el('div', { class: 'topbar' },
       link([el('span', { class: 'brand-icon', 'aria-hidden': 'true' }, 'G'), 'GameTracker'], user ? 'home' : 'login', 'brand'),
