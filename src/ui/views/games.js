@@ -1,4 +1,4 @@
-import { data, items } from '../../domain/api.js';
+import { data, items, segment } from '../../domain/api.js';
 import { session } from '../../domain/session.js';
 import { action, el, link, muted, title } from '../components.js';
 
@@ -26,7 +26,8 @@ function shelf(heading, games, term) {
   previous.setAttribute('aria-label', 'Anterior en ' + heading);
   next.setAttribute('aria-label', 'Siguiente en ' + heading);
   return el('section', { class: 'shelf' }, el('h2', {}, heading),
-    games.length ? el('div', { class: 'shelf-controls' }, previous, track, next) : muted('No se encontraron juegos.'));
+    games.searchFailed ? muted('No se pudo consultar el servicio de juegos.') :
+      games.length ? el('div', { class: 'shelf-controls' }, previous, track, next) : muted('No se encontraron juegos.'));
 }
 
 function initials(user) {
@@ -35,17 +36,19 @@ function initials(user) {
 }
 
 function userCard(user) {
-  return el('article', { class: 'user-card' },
+  const card = el('article', { class: 'user-card' },
     el('div', { class: 'user-avatar', 'aria-hidden': 'true' }, initials(user)),
     el('div', { class: 'user-card-copy' },
       el('h3', {}, user.name || user.username || 'Usuario'),
       user.username && el('p', { class: 'muted' }, '@' + user.username)));
+  return user.username ? link(card, 'profile?username=' + segment(user.username), 'user-card-link') : card;
 }
 
 function userResults(heading, users) {
   return el('section', { class: 'user-results' },
     el('h2', {}, heading),
-    users.length ? el('div', { class: 'user-grid' }, users.map(userCard)) : muted('No se encontraron usuarios.'));
+    users.searchFailed ? muted('No se pudo consultar el servicio de usuarios.') :
+      users.length ? el('div', { class: 'user-grid' }, users.map(userCard)) : muted('No se encontraron usuarios.'));
 }
 
 export async function home({ get, query }) {
@@ -53,12 +56,12 @@ export async function home({ get, query }) {
   const heading = el('div', { class: 'hero' }, title('GameTracker'),
     !session.user.emailVerified && link('Verificar correo electrónico', 'verify'));
   if (q) {
-    const [usersResult, gamesResult] = await Promise.all([
+    const [usersResult, gamesResult] = await Promise.allSettled([
       get('auth/users/search', { q, limit: 12 }),
       get('games/search', { q, limit: 24 })
     ]);
-    const users = data(usersResult);
-    const games = items(gamesResult);
+    const users = usersResult.status === 'fulfilled' ? data(usersResult.value) : Object.assign([], { searchFailed: true });
+    const games = gamesResult.status === 'fulfilled' ? items(gamesResult.value) : Object.assign([], { searchFailed: true });
     return [heading, link('Volver al catálogo', 'home'),
       userResults('Usuarios para «' + q + '»', users),
       shelf('Juegos para «' + q + '»', games, q)];

@@ -321,6 +321,17 @@ footer {
   border-radius: .55rem;
 }
 
+.user-card-link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.user-card-link:hover .user-card {
+  border-color: var(--link);
+  background: var(--field);
+}
+
 .user-avatar {
   display: grid;
   place-items: center;

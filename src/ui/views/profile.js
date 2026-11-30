@@ -76,8 +76,11 @@ async function loadFavoriteGames(get, library) {
   }))).filter(Boolean);
 }
 
-export async function profile({ get }) {
-  const result = data(await get('auth/users/' + segment(session.user.username)));
+export async function profile({ get, query }) {
+  const requestedUsername = query.get('username')?.trim();
+  const username = requestedUsername || session.user.username;
+  const isOwnProfile = username.toLowerCase() === session.user.username.toLowerCase();
+  const result = data(await get('auth/users/' + segment(username)));
   const friends = Array.isArray(result.friends) ? result.friends : [];
   const library = Array.isArray(result.library) ? result.library : [];
   const reviews = Array.isArray(result.reviews) ? result.reviews : [];
@@ -92,11 +95,12 @@ export async function profile({ get }) {
   const user = { ...session.user, ...result };
 
   return el('article', { class: 'profile-page' },
-    link('Volver al catálogo', 'home'),
+    link(isOwnProfile ? 'Volver al catálogo' : 'Volver a la búsqueda',
+      isOwnProfile ? 'home' : 'home?q=' + segment(username)),
     el('section', { class: 'profile-header panel' },
       profileAvatar(user),
       el('div', { class: 'profile-identity' },
-        title(user.name || 'Mi perfil'),
+        title(user.name || (isOwnProfile ? 'Mi perfil' : 'Perfil de usuario')),
         el('p', { class: 'muted' }, '@' + user.username),
         el('p', { class: 'profile-bio' }, 'Perfil de jugador en GameTracker'),
         formatDate(user.createdAt) && el('small', { class: 'muted' }, 'Miembro desde ' + formatDate(user.createdAt))),
