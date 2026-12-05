@@ -172,7 +172,77 @@ main:focus {
 }
 
 .account-menu {
-  flex-wrap: wrap;
+  position: relative;
+}
+
+.account-menu-toggle {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  color: var(--text);
+  cursor: pointer;
+  font-size: 1.55rem;
+  font-weight: 750;
+  line-height: 1;
+  list-style: none;
+}
+
+.account-menu-toggle::-webkit-details-marker {
+  display: none;
+}
+
+.account-menu-toggle:hover {
+  background: var(--field);
+}
+
+.account-menu-panel {
+  position: absolute;
+  top: calc(100% + .5rem);
+  right: 0;
+  z-index: 4;
+  display: grid;
+  min-width: 13rem;
+  gap: .25rem;
+  padding: .5rem;
+  background: var(--surface);
+  border: 1px solid var(--separator);
+  border-radius: .6rem;
+  box-shadow: 0 .7rem 2rem rgb(0 0 0 / .28);
+}
+
+.account-menu-user {
+  margin: .25rem .65rem .45rem;
+  overflow-wrap: anywhere;
+}
+
+.account-menu-panel .menu-link,
+.account-menu-panel button {
+  width: 100%;
+  min-height: 2.5rem;
+  padding: .55rem .65rem;
+  border-radius: .4rem;
+  text-align: left;
+}
+
+.account-menu-panel button {
+  background: transparent;
+  color: var(--text);
+  border-color: transparent;
+  font-weight: 500;
+}
+
+.account-menu-panel .menu-link {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.account-menu-panel .menu-link:hover,
+.account-menu-panel button:hover {
+  background: var(--field);
+  filter: none;
 }
 
 .search {
@@ -501,6 +571,19 @@ footer {
   grid-column: 2;
 }
 
+.profile-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .55rem;
+  grid-column: 2;
+}
+
+.profile-action-message {
+  flex-basis: 100%;
+  margin: 0;
+}
+
 .profile-stat {
   display: grid;
   gap: .2rem;
@@ -548,6 +631,17 @@ footer {
   border-radius: .5rem;
 }
 
+.profile-friend-link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.profile-friend-link:hover .profile-friend,
+.profile-friend-link:focus-visible .profile-friend {
+  border-color: var(--link);
+}
+
 .profile-friend-avatar {
   display: grid;
   place-items: center;
@@ -569,6 +663,46 @@ footer {
 .profile-friend p {
   margin: .15rem 0 0;
   font-size: .85rem;
+}
+
+.profile-requests {
+  display: grid;
+  gap: .75rem;
+}
+
+.profile-request {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .75rem;
+  padding: .75rem;
+  border: 1px solid var(--separator);
+  border-radius: .5rem;
+}
+
+.profile-request-copy {
+  min-width: 0;
+}
+
+.profile-request-copy strong,
+.profile-request-copy p {
+  overflow-wrap: anywhere;
+}
+
+.profile-request-copy p {
+  margin: .15rem 0 0;
+  font-size: .85rem;
+}
+
+.profile-request-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: end;
+  gap: .45rem;
+}
+
+.profile-request .profile-action-message {
+  grid-column: 2 / -1;
 }
 
 .profile-games {
@@ -682,6 +816,20 @@ footer {
   .profile-stats {
     grid-column: 1;
     width: 100%;
+  }
+
+  .profile-actions {
+    grid-column: 1;
+    justify-content: center;
+  }
+
+  .profile-request {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .profile-request-actions {
+    grid-column: 2;
+    justify-content: start;
   }
 
   .detail-layout {

@@ -5,6 +5,7 @@ import { forgot, login, register, reset, verify } from '../ui/views/auth.js';
 import { home } from '../ui/views/games.js';
 import { gameDetail } from '../ui/views/game-detail.js';
 import { profile } from '../ui/views/profile.js';
+import { friends } from '../ui/views/friends.js';
 import { themeToggle } from '../ui/theme.js';
 
 const routes = new Map([
@@ -15,7 +16,8 @@ const routes = new Map([
   ['verify', ['Verificar correo', verify, true]],
   ['home', ['Inicio', home, true]],
   ['game', ['Detalle del juego', gameDetail, true]],
-  ['profile', ['Mi perfil', profile, true]]
+  ['profile', ['Mi perfil', profile, true]],
+  ['friends', ['Amistades', friends, true]]
 ]);
 
 export function startRouter(header, content) {
@@ -32,17 +34,31 @@ export function startRouter(header, content) {
       event.preventDefault();
       const q = new FormData(event.currentTarget).get('q').trim();
       go(q ? 'home?q=' + segment(q) : 'home');
-    } }, el('input', { name: 'q', type: 'search', value: key === 'home' ? query.get('q') || '' : '',
-      placeholder: 'Buscar juegos o usuarios', 'aria-label': 'Buscar juegos o usuarios', maxlength: 100 }),
-    el('button', { class: 'secondary', type: 'submit' }, 'Buscar'));
-    header.replaceChildren(el('div', { class: 'topbar' },
-      link([el('span', { class: 'brand-icon', 'aria-hidden': 'true' }, 'G'), 'GameTracker'], user ? 'home' : 'login', 'brand'),
-      search, el('div', { class: 'account-menu' }, themeToggle(),
-        user && link('@' + user.username, 'profile', 'username'),
-        user && action('Cerrar sesión', () => {
+    } }, el('input', {
+      name: 'q',
+      type: 'search',
+      value: key === 'home' ? query.get('q') || '' : '',
+      placeholder: 'Buscar juegos o usuarios',
+      'aria-label': 'Buscar juegos o usuarios',
+      maxlength: 100
+    }), el('button', { class: 'secondary', type: 'submit' }, 'Buscar'));
+
+    const accountMenu = user && el('details', { class: 'account-menu' },
+      el('summary', { class: 'account-menu-toggle', 'aria-label': 'Abrir menú de cuenta' }, '⋯'),
+      el('div', { class: 'account-menu-panel' },
+        el('p', { class: 'account-menu-user muted' }, '@' + user.username),
+        link('Mi perfil', 'profile', 'menu-link'),
+        link('Amistades', 'friends', 'menu-link'),
+        themeToggle(),
+        action('Cerrar sesión', () => {
           session.clear();
           go('login');
-        }))));
+        })));
+
+    header.replaceChildren(el('div', { class: 'topbar' },
+      link([el('span', { class: 'brand-icon', 'aria-hidden': 'true' }, 'G'), 'GameTracker'], user ? 'home' : 'login', 'brand'),
+      search,
+      accountMenu));
   }
 
   async function render() {
@@ -57,14 +73,19 @@ export function startRouter(header, content) {
     if (route && !route[2] && session.user) return go('home');
     navigation(key, query);
     document.title = route ? route[0] + ' | GameTracker' : 'Página desconocida | GameTracker';
-    content.className = route && !['home', 'game', 'profile'].includes(key) ? 'auth-layout' : 'main-layout';
+    content.className = route && !['home', 'game', 'profile', 'friends'].includes(key) ? 'auth-layout' : 'main-layout';
     if (!route) {
       content.replaceChildren(title('Página desconocida'), link('Volver', session.user ? 'home' : 'login'));
       return;
     }
     content.replaceChildren(el('p', { role: 'status', class: 'muted' }, 'Cargando…'));
     try {
-      const nodes = await route[1]({ query, go, get: (path, params) => api(path, { signal, query: params }) });
+      const nodes = await route[1]({
+        query,
+        go,
+        get: (path, params) => api(path, { signal, query: params }),
+        request: (path, options = {}) => api(path, { ...options, signal })
+      });
       if (signal.aborted) return;
       content.replaceChildren(...[nodes].flat(Infinity).filter(Boolean));
     } catch (error) {

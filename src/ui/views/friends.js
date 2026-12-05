@@ -1,0 +1,136 @@
+import { data, segment } from '../../domain/api.js';
+import { session } from '../../domain/session.js';
+import { action, el, link, muted, title } from '../components.js';
+
+function initials(user) {
+  const value = user.name?.trim() || user.username?.trim() || '?';
+  return value.split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase();
+}
+
+function profileAvatar(user, className = 'profile-avatar') {
+  return el('div', { class: className, 'aria-hidden': 'true' }, initials(user));
+}
+
+function section(heading, content) {
+  return el('section', { class: 'profile-section' }, el('h2', {}, heading), content);
+}
+
+function friendCard(friend) {
+  const card = el('article', { class: 'profile-friend' },
+    profileAvatar(friend, 'profile-friend-avatar'),
+    el('div', {},
+      el('strong', {}, friend.name || 'Usuario'),
+      friend.username ? el('p', { class: 'muted' }, '@' + friend.username) :
+        el('p', { class: 'muted' }, 'Perfil no disponible')));
+  return friend.username ?
+    link(card, 'profile?username=' + segment(friend.username), 'profile-friend-link') : card;
+}
+
+function requestId(request) {
+  return request?.id ?? request?.requestId;
+}
+
+function requestUserId(request, direction) {
+  return direction === 'incoming'
+    ? request.requester_auth_id || request.requesterAuthId
+    : request.receiver_auth_id || request.receiverAuthId;
+}
+
+async function loadRequestProfiles(get, requests, direction) {
+  return Promise.all(requests.map(async request => {
+    const authId = requestUserId(request, direction);
+    if (!authId) return null;
+    try {
+      return {
+        ...data(await get('auth/users/' + segment(authId) + '/profile')),
+        request,
+        requestDirection: direction
+      };
+    } catch {
+      return { authId, request, requestDirection: direction };
+    }
+  })).then(results => results.filter(Boolean));
+}
+
+function operationButton(label, task, go, message, path = 'friends', className = 'secondary') {
+  const button = action(label, async () => {
+    button.disabled = true;
+    message.textContent = '';
+    message.className = 'message profile-action-message';
+    try {
+      await task();
+      go(path);
+    } catch (error) {
+      button.disabled = false;
+      message.className = 'message error profile-action-message';
+      message.textContent = error.message;
+    }
+  }, className);
+  return button;
+}
+
+function requestCard(user, request, direction, requestApi, go) {
+  const message = el('p', { class: 'message profile-action-message', role: 'status', 'aria-live': 'polite' });
+  const authId = requestUserId(request, direction);
+  const id = requestId(request);
+  const buttons = direction === 'incoming' ? [
+    operationButton('Aceptar', () => requestApi('friends/requests/' + encodeURIComponent(id) + '/accept', { method: 'PUT' }), go, message),
+    operationButton('Rechazar', () => requestApi('friends/requests/' + encodeURIComponent(id) + '/reject', { method: 'PUT' }), go, message, 'friends', 'secondary')
+  ] : [
+    operationButton('Cancelar solicitud', () => requestApi('friends/requests/' + encodeURIComponent(id), { method: 'DELETE' }), go, message)
+  ];
+  return el('article', { class: 'profile-request' },
+    profileAvatar(user, 'profile-friend-avatar'),
+    el('div', { class: 'profile-request-copy' },
+      el('strong', {}, user.name || 'Usuario'),
+      user.username ? el('p', { class: 'muted' }, '@' + user.username) :
+        el('p', { class: 'muted' }, authId ? 'Usuario de GameTracker' : 'Perfil no disponible')),
+    el('div', { class: 'profile-request-actions' }, buttons),
+    message);
+}
+
+async function loadFriendProfiles(get, friends) {
+  const ids = friends.map(friend => friend.friend_auth_id || friend.friendAuthId).filter(Boolean);
+  return (await Promise.all(ids.map(async authId => {
+    try {
+      return data(await get('auth/users/' + segment(authId) + '/profile'));
+    } catch {
+      return { authId };
+    }
+  }))).filter(Boolean);
+}
+
+export async function friends({ get, request, go }) {
+  const profile = data(await get('auth/users/' + segment(session.user.username)));
+  const friendResult = await get('friends/user/' + encodeURIComponent(profile.authId) + '/');
+  const friendRecords = data(friendResult);
+  const [incomingResult, outgoingResult] = await Promise.allSettled([
+    request('friends/requests/incoming', { query: { page: 1, limit: 50 } }),
+    request('friends/requests/outgoing', { query: { page: 1, limit: 50 } })
+  ]);
+  const incoming = incomingResult.status === 'fulfilled' ? data(incomingResult.value) : [];
+  const outgoing = outgoingResult.status === 'fulfilled' ? data(outgoingResult.value) : [];
+  const [incomingProfiles, outgoingProfiles, friendProfiles] = await Promise.all([
+    loadRequestProfiles(get, incoming, 'incoming'),
+    loadRequestProfiles(get, outgoing, 'outgoing'),
+    loadFriendProfiles(get, friendRecords)
+  ]);
+  const unavailable = incomingResult.status === 'rejected' || outgoingResult.status === 'rejected';
+
+  return el('article', { class: 'friends-page' },
+    link('Volver al perfil', 'profile'),
+    title('Amistades'),
+    muted('Administra tus solicitudes y consulta los perfiles de tus amigos.'),
+    unavailable && el('p', { class: 'message error' }, 'No se pudieron cargar todas las solicitudes de amistad.'),
+    section('Solicitudes recibidas', incomingProfiles.length ?
+      el('div', { class: 'profile-requests' }, incomingProfiles.map(item =>
+        requestCard(item, item.request, 'incoming', request, go))) :
+      muted('No tienes solicitudes recibidas.')),
+    section('Solicitudes enviadas', outgoingProfiles.length ?
+      el('div', { class: 'profile-requests' }, outgoingProfiles.map(item =>
+        requestCard(item, item.request, 'outgoing', request, go))) :
+      muted('No tienes solicitudes enviadas.')),
+    section('Amigos', friendProfiles.length ?
+      el('div', { class: 'profile-friends' }, friendProfiles.map(friendCard)) :
+      muted('Todavía no tienes amistades aceptadas.')));
+}

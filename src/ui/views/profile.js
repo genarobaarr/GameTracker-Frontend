@@ -1,6 +1,6 @@
 import { data, segment } from '../../domain/api.js';
 import { session } from '../../domain/session.js';
-import { el, link, muted, title } from '../components.js';
+import { el, link, muted, title, action } from '../components.js';
 import { gameCover } from './games.js';
 
 const date = new Intl.DateTimeFormat('es-MX', { dateStyle: 'long', timeZone: 'UTC' });
@@ -29,13 +29,61 @@ function section(heading, content) {
   return el('section', { class: 'profile-section' }, el('h2', {}, heading), content);
 }
 
-function friendCard(friend) {
-  return el('article', { class: 'profile-friend' },
-    profileAvatar(friend, 'profile-friend-avatar'),
-    el('div', {},
-      el('strong', {}, friend.name || 'Usuario'),
-      friend.username ? el('p', { class: 'muted' }, '@' + friend.username) :
-        el('p', { class: 'muted' }, 'Perfil no disponible')));
+function requestId(request) {
+  return request?.id ?? request?.requestId;
+}
+
+function operationButton(label, task, go, path, message, className = 'secondary') {
+  const button = action(label, async () => {
+    button.disabled = true;
+    message.textContent = '';
+    message.className = 'message profile-action-message';
+    try {
+      await task();
+      go(path);
+    } catch (error) {
+      button.disabled = false;
+      message.className = 'message error profile-action-message';
+      message.textContent = error.message;
+    }
+  }, className);
+  return button;
+}
+
+function friendshipActions(user, statusResult, requestApi, go, username) {
+  const status = statusResult?.status?.toUpperCase();
+  const relationship = statusResult?.relationship;
+  const id = requestId(relationship);
+  const message = el('p', { class: 'message profile-action-message', role: 'status', 'aria-live': 'polite' });
+  const path = 'profile?username=' + segment(username);
+  let buttons = [];
+
+  if (status === 'NONE') {
+    buttons = [operationButton('Agregar amigo', () => requestApi('friends/requests', {
+      method: 'POST',
+      body: { receiverAuthId: user.authId }
+    }), go, path, message)];
+  } else if (status === 'PENDING_OUTGOING' && id) {
+    buttons = [operationButton('Cancelar solicitud', () => requestApi('friends/requests/' + encodeURIComponent(id), {
+      method: 'DELETE'
+    }), go, path, message)];
+  } else if (status === 'PENDING_INCOMING' && id) {
+    buttons = [
+      operationButton('Aceptar', () => requestApi('friends/requests/' + encodeURIComponent(id) + '/accept', {
+        method: 'PUT'
+      }), go, path, message),
+      operationButton('Rechazar', () => requestApi('friends/requests/' + encodeURIComponent(id) + '/reject', {
+        method: 'PUT'
+      }), go, path, message, 'secondary')
+    ];
+  } else if (status === 'FRIENDS') {
+    buttons = [operationButton('Eliminar amistad', () => requestApi('friends/' + encodeURIComponent(user.authId), {
+      method: 'DELETE'
+    }), go, path, message, 'secondary')];
+  }
+
+  if (!buttons.length) return null;
+  return el('div', { class: 'profile-actions' }, buttons, message);
 }
 
 function favoriteCard(game) {
@@ -53,18 +101,6 @@ function reviewCard(review) {
       el('small', { class: 'muted' }, formatDate(review.created_at || review.createdAt)));
 }
 
-async function loadFriendProfiles(get, friends) {
-  const ids = friends.map(friend => friend.friend_auth_id || friend.friendAuthId).filter(Boolean);
-  return (await Promise.all(ids.map(async authId => {
-    try {
-      const result = data(await get('auth/users/' + segment(authId) + '/profile'));
-      return result;
-    } catch {
-      return { authId };
-    }
-  }))).filter(Boolean);
-}
-
 async function loadFavoriteGames(get, library) {
   const ids = library.map(favorite => favorite.igdb_id || favorite.igdbId).filter(Boolean);
   return (await Promise.all(ids.map(async igdbId => {
@@ -76,7 +112,7 @@ async function loadFavoriteGames(get, library) {
   }))).filter(Boolean);
 }
 
-export async function profile({ get, query }) {
+export async function profile({ get, request, query, go }) {
   const requestedUsername = query.get('username')?.trim();
   const username = requestedUsername || session.user.username;
   const isOwnProfile = username.toLowerCase() === session.user.username.toLowerCase();
@@ -84,11 +120,28 @@ export async function profile({ get, query }) {
   const friends = Array.isArray(result.friends) ? result.friends : [];
   const library = Array.isArray(result.library) ? result.library : [];
   const reviews = Array.isArray(result.reviews) ? result.reviews : [];
-  const [friendProfiles, favoriteGames] = await Promise.all([
-    loadFriendProfiles(get, friends),
-    loadFavoriteGames(get, library)
-  ]);
-  const friendsCount = result.friendsSummary?.friendsCount ?? result.friendsPagination?.total ?? friends.length;
+  const favoriteGames = await loadFavoriteGames(get, library);
+  let friendsSummary = null;
+  if (result.authId) {
+    try {
+      friendsSummary = await get('friends/user/' + encodeURIComponent(result.authId) + '/summary');
+    } catch {
+      friendsSummary = null;
+    }
+  }
+  let statusResult = null;
+  let statusError = null;
+
+  if (!isOwnProfile && result.authId) {
+    try {
+      statusResult = await request('friends/' + encodeURIComponent(result.authId) + '/status');
+    } catch (error) {
+      statusError = error;
+    }
+  }
+
+  const friendsCount = friendsSummary?.friendsCount ?? result.friendsSummary?.friendsCount ??
+    result.friendsPagination?.total ?? friends.length;
   const favoritesCount = result.libraryPagination?.total ?? library.length;
   const reviewsCount = result.reviewsSummary?.reviewsCount ?? result.reviewsPagination?.total ?? reviews.length;
   const likesCount = result.reviewsSummary?.totalLikesReceived ?? 0;
@@ -104,6 +157,8 @@ export async function profile({ get, query }) {
         el('p', { class: 'muted' }, '@' + user.username),
         el('p', { class: 'profile-bio' }, 'Perfil de jugador en GameTracker'),
         formatDate(user.createdAt) && el('small', { class: 'muted' }, 'Miembro desde ' + formatDate(user.createdAt))),
+      !isOwnProfile && (statusError ? muted('No se pudo consultar el estado de la amistad.') :
+        friendshipActions(user, statusResult, request, go, username)),
       el('div', { class: 'profile-stats' },
         stat('Amistades', friendsCount),
         stat('Favoritos', favoritesCount),
@@ -114,8 +169,5 @@ export async function profile({ get, query }) {
       muted('Todavía no tienes juegos favoritos.')),
     section('Reseñas', reviews.length ?
       el('div', { class: 'profile-reviews' }, reviews.map(reviewCard)) :
-      muted('Todavía no has publicado reseñas.')),
-    section('Amistades', friendProfiles.length ?
-      el('div', { class: 'profile-friends' }, friendProfiles.map(friendCard)) :
-      muted('Todavía no tienes amistades aceptadas.')));
+      muted('Todavía no has publicado reseñas.')));
 }
