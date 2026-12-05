@@ -129,14 +129,40 @@ function reviewAuthor(review) {
     el('div', { class: 'game-review-author' }, avatar, content);
 }
 
-function reviewCard(review) {
+function reviewCard(review, request) {
   return el('article', { class: 'game-review' },
     el('div', { class: 'game-review-heading' },
       reviewAuthor(review),
       el('span', { class: 'rating' }, String(review.rating) + '/5')),
     review.title && el('strong', { class: 'game-review-title' }, review.title),
     el('p', {}, review.content),
-    el('small', { class: 'muted' }, formatDate(review.created_at || review.createdAt) || 'Fecha no disponible'));
+    el('small', { class: 'muted' }, formatDate(review.created_at || review.createdAt) || 'Fecha no disponible'),
+    reviewLikeControls(review, request));
+}
+
+function reviewLikeControls(review, request) {
+  let liked = Boolean(review.liked_by_me ?? review.likedByMe);
+  let likes = Number(review.likes_count ?? review.likesCount ?? 0);
+  const count = el('span', { class: 'review-like-count' }, likes + ' me gusta');
+  const button = action(liked ? 'Quitar me gusta' : 'Me gusta', async () => {
+    button.disabled = true;
+    try {
+      await request('reviews/' + encodeURIComponent(review.id) + '/like', {
+        method: liked ? 'DELETE' : 'POST'
+      });
+      liked = !liked;
+      likes += liked ? 1 : -1;
+      button.textContent = liked ? 'Quitar me gusta' : 'Me gusta';
+      button.setAttribute('aria-pressed', String(liked));
+      count.textContent = likes + ' me gusta';
+    } catch (error) {
+      count.textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  }, 'secondary');
+  button.setAttribute('aria-pressed', String(liked));
+  return el('div', { class: 'review-like-actions' }, button, count);
 }
 
 function reviewForm(id, request, go) {
@@ -188,7 +214,7 @@ function reviewForm(id, request, go) {
 function reviewsSection(id, reviewState, request, go) {
   const myReview = reviewState.reviews.find(review => review.auth_id === session.user.authId);
   const reviews = reviewState.reviews.length ?
-    el('div', { class: 'game-reviews' }, reviewState.reviews.map(reviewCard)) :
+    el('div', { class: 'game-reviews' }, reviewState.reviews.map(review => reviewCard(review, request))) :
     muted('Todavía no hay reseñas para este juego.');
   const summary = reviewState.summary && el('p', { class: 'muted review-summary' },
     number.format(reviewState.summary.averageRating || 0) + '/5 · ' +

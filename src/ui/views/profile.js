@@ -122,11 +122,17 @@ export async function profile({ get, request, query, go }) {
   const reviews = Array.isArray(result.reviews) ? result.reviews : [];
   const favoriteGames = await loadFavoriteGames(get, library);
   let friendsSummary = null;
+  let reviewSummary = null;
   if (result.authId) {
     try {
       friendsSummary = await get('friends/user/' + encodeURIComponent(result.authId) + '/summary');
     } catch {
       friendsSummary = null;
+    }
+    try {
+      reviewSummary = data(await get('reviews/user/' + encodeURIComponent(result.authId) + '/summary'));
+    } catch {
+      reviewSummary = null;
     }
   }
   let statusResult = null;
@@ -143,8 +149,9 @@ export async function profile({ get, request, query, go }) {
   const friendsCount = friendsSummary?.friendsCount ?? result.friendsSummary?.friendsCount ??
     result.friendsPagination?.total ?? friends.length;
   const favoritesCount = result.libraryPagination?.total ?? library.length;
-  const reviewsCount = result.reviewsSummary?.reviewsCount ?? result.reviewsPagination?.total ?? reviews.length;
-  const likesCount = result.reviewsSummary?.totalLikesReceived ?? 0;
+  const reviewsCount = reviewSummary?.reviewsCount ?? result.reviewsSummary?.reviewsCount ??
+    result.reviewsPagination?.total ?? reviews.length;
+  const likesCount = reviewSummary?.totalLikesReceived ?? result.reviewsSummary?.totalLikesReceived ?? 0;
   const user = { ...session.user, ...result };
 
   return el('article', { class: 'profile-page' },

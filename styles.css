@@ -930,6 +930,24 @@ footer {
   margin-top: .75rem;
 }
 
+.review-like-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .55rem;
+  margin-top: .75rem;
+}
+
+.review-like-actions button[aria-pressed="true"] {
+  background: var(--accent);
+  color: white;
+}
+
+.review-like-count {
+  color: var(--muted);
+  font-size: .85rem;
+}
+
 .game-review p:not(.game-review-author) {
   margin: .55rem 0;
   line-height: 1.55;
