@@ -95,6 +95,22 @@ input {
   padding: .62rem .75rem;
 }
 
+textarea,
+select {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: .55rem .7rem;
+  background: var(--field);
+  color: inherit;
+  border: 1px solid var(--border);
+  border-radius: .4rem;
+  font: inherit;
+}
+
+textarea {
+  resize: vertical;
+}
+
 :focus-visible {
   outline: 2px solid var(--link);
   outline-offset: 3px;
@@ -780,6 +796,18 @@ footer {
   overflow-wrap: anywhere;
 }
 
+.detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .55rem;
+  margin: 1rem 0 1.2rem;
+}
+
+.detail-action-message {
+  flex-basis: 100%;
+}
+
 .game-facts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
@@ -804,6 +832,125 @@ footer {
 
 .detail-copy p:last-child {
   margin-bottom: 0;
+}
+
+.detail-reviews {
+  display: grid;
+  gap: .9rem;
+  margin-top: 1rem;
+}
+
+.detail-reviews h2,
+.review-composer h3 {
+  margin: 0;
+}
+
+.review-summary {
+  margin: 0;
+}
+
+.game-reviews {
+  display: grid;
+  gap: .75rem;
+}
+
+.game-review {
+  padding: .85rem;
+  background: var(--surface);
+  border: 1px solid var(--separator);
+  border-radius: .5rem;
+}
+
+.game-review-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: .75rem;
+}
+
+.game-review-author,
+.game-review-author-link {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.game-review-author-link:hover .game-review-author-copy strong,
+.game-review-author-link:focus-visible .game-review-author-copy strong {
+  color: var(--link);
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+
+.game-review-avatar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 0 0 2.5rem;
+  width: 2.5rem;
+  height: 2.5rem;
+  overflow: hidden;
+  background: var(--field);
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  font-weight: 700;
+}
+
+.game-review-avatar img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.game-review-author-copy {
+  min-width: 0;
+}
+
+.game-review-author-copy strong,
+.game-review-author-copy p {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.game-review-author {
+  margin: .35rem 0;
+}
+
+.game-review-author-copy p {
+  margin: .15rem 0 0;
+  font-size: .85rem;
+}
+
+.game-review-title {
+  display: block;
+  margin-top: .75rem;
+}
+
+.game-review p:not(.game-review-author) {
+  margin: .55rem 0;
+  line-height: 1.55;
+  white-space: pre-line;
+}
+
+.review-composer {
+  display: grid;
+  gap: .75rem;
+  padding-top: .5rem;
+  border-top: 1px solid var(--separator);
+}
+
+.review-form {
+  display: grid;
+  gap: .75rem;
+  max-width: 42rem;
+}
+
+.review-form button {
+  justify-self: start;
 }
 
 @media (max-width: 650px) {
