@@ -1,4 +1,4 @@
-import { api } from '../../domain/api.js';
+import { api } from '../../domain/api.js?v=8';
 import { session } from '../../domain/session.js';
 import { action, el, field, form, link, muted, title } from '../components.js';
 

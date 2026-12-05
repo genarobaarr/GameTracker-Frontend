@@ -1,6 +1,7 @@
-import { data, items, segment } from '../../domain/api.js';
+import { data, items, segment } from '../../domain/api.js?v=8';
 import { session } from '../../domain/session.js';
 import { action, el, link, muted, title } from '../components.js';
+import { loadProtectedImage, profileImagePath } from '../profile-image.js';
 
 export function gameCover(game) {
   const url = game.cover?.url;
@@ -35,9 +36,12 @@ function initials(user) {
   return value.split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase();
 }
 
-function userCard(user) {
+async function userCard(user) {
+  const imageUrl = await loadProtectedImage(profileImagePath(user));
+  const avatar = el('div', { class: 'user-avatar', 'aria-hidden': 'true' }, initials(user));
+  if (imageUrl) avatar.prepend(el('img', { src: imageUrl, alt: '' }));
   const card = el('article', { class: 'user-card' },
-    el('div', { class: 'user-avatar', 'aria-hidden': 'true' }, initials(user)),
+    avatar,
     el('div', { class: 'user-card-copy' },
       el('h3', {}, user.name || user.username || 'Usuario'),
       user.username && el('p', { class: 'muted' }, '@' + user.username)));
@@ -45,10 +49,15 @@ function userCard(user) {
 }
 
 function userResults(heading, users) {
-  return el('section', { class: 'user-results' },
-    el('h2', {}, heading),
-    users.searchFailed ? muted('No se pudo consultar el servicio de usuarios.') :
-      users.length ? el('div', { class: 'user-grid' }, users.map(userCard)) : muted('No se encontraron usuarios.'));
+  if (users.searchFailed || !users.length) {
+    return el('section', { class: 'user-results' },
+      el('h2', {}, heading),
+      users.searchFailed ? muted('No se pudo consultar el servicio de usuarios.') : muted('No se encontraron usuarios.'));
+  }
+
+  const grid = el('div', { class: 'user-grid' });
+  Promise.all(users.map(userCard)).then(cards => grid.replaceChildren(...cards));
+  return el('section', { class: 'user-results' }, el('h2', {}, heading), grid);
 }
 
 export async function home({ get, query }) {

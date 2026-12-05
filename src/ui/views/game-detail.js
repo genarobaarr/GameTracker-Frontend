@@ -1,8 +1,8 @@
-import { apiBase } from '../../../config.js';
-import { data, segment } from '../../domain/api.js';
+import { data, segment } from '../../domain/api.js?v=8';
 import { session } from '../../domain/session.js';
 import { action, el, link, muted, title } from '../components.js';
 import { gameCover } from './games.js';
+import { loadProtectedImage, profileImagePath } from '../profile-image.js';
 
 const date = new Intl.DateTimeFormat('es-MX', { dateStyle: 'long', timeZone: 'UTC' });
 const number = new Intl.NumberFormat('es-MX');
@@ -54,16 +54,41 @@ async function loadReviews(get, id) {
 }
 
 async function loadProfileImage(profile) {
-  if (!profile?.profileImage) return null;
+  return loadProtectedImage(profileImagePath(profile));
+}
+
+async function loadComments(get, reviewId) {
   try {
-    const response = await fetch(new URL(profile.profileImage, apiBase), {
-      headers: { Authorization: 'Bearer ' + session.token }
-    });
-    if (!response.ok) return null;
-    return URL.createObjectURL(await response.blob());
-  } catch {
-    return null;
+    const result = data(await get('reviews/' + encodeURIComponent(reviewId) + '/comments', { page: 1, limit: 50 }));
+    return {
+      comments: Array.isArray(result?.comments) ? result.comments : [],
+      error: null
+    };
+  } catch (error) {
+    return { comments: [], error };
   }
+}
+
+async function loadCommentAuthors(get, comments) {
+  return Promise.all(comments.map(async comment => {
+    const authId = comment.auth_id || comment.authId;
+    let author = null;
+    let authorImage = null;
+    if (authId) {
+      try {
+        author = data(await get('auth/users/' + segment(authId) + '/profile'));
+        authorImage = await loadProfileImage(author);
+      } catch {
+        author = null;
+      }
+    }
+    return {
+      ...comment,
+      author,
+      authorImage,
+      commentImage: await loadProtectedImage(comment.image_url || comment.imageUrl)
+    };
+  }));
 }
 
 async function loadReviewAuthors(get, reviews) {
@@ -72,9 +97,23 @@ async function loadReviewAuthors(get, reviews) {
     if (!authId) return review;
     try {
       const author = data(await get('auth/users/' + segment(authId) + '/profile'));
-      return { ...review, author, authorImage: await loadProfileImage(author) };
+      const commentsState = await loadComments(get, review.id);
+      return {
+        ...review,
+        author,
+        authorImage: await loadProfileImage(author),
+        reviewImage: await loadProtectedImage(review.image_url || review.imageUrl),
+        comments: await loadCommentAuthors(get, commentsState.comments),
+        commentsError: commentsState.error
+      };
     } catch {
-      return review;
+      const commentsState = await loadComments(get, review.id);
+      return {
+        ...review,
+        reviewImage: await loadProtectedImage(review.image_url || review.imageUrl),
+        comments: await loadCommentAuthors(get, commentsState.comments),
+        commentsError: commentsState.error
+      };
     }
   }));
 }
@@ -129,15 +168,22 @@ function reviewAuthor(review) {
     el('div', { class: 'game-review-author' }, avatar, content);
 }
 
-function reviewCard(review, request) {
+function reviewCard(review, request, gameId, go) {
   return el('article', { class: 'game-review' },
     el('div', { class: 'game-review-heading' },
       reviewAuthor(review),
       el('span', { class: 'rating' }, String(review.rating) + '/5')),
     review.title && el('strong', { class: 'game-review-title' }, review.title),
     el('p', {}, review.content),
+    review.reviewImage && el('img', {
+      class: 'review-image',
+      src: review.reviewImage,
+      alt: 'Fotografía de la reseña',
+      loading: 'lazy'
+    }),
     el('small', { class: 'muted' }, formatDate(review.created_at || review.createdAt) || 'Fecha no disponible'),
-    reviewLikeControls(review, request));
+    reviewLikeControls(review, request),
+    commentsSection(review, gameId, request, go));
 }
 
 function reviewLikeControls(review, request) {
@@ -165,6 +211,107 @@ function reviewLikeControls(review, request) {
   return el('div', { class: 'review-like-actions' }, button, count);
 }
 
+function commentLikeControls(comment, request) {
+  let liked = Boolean(comment.liked_by_me ?? comment.likedByMe);
+  let likes = Number(comment.likes_count ?? comment.likesCount ?? 0);
+  const count = el('span', { class: 'review-like-count' }, likes + ' me gusta');
+  const button = action(liked ? 'Quitar me gusta' : 'Me gusta', async () => {
+    button.disabled = true;
+    try {
+      await request('comments/' + encodeURIComponent(comment.id) + '/like', {
+        method: liked ? 'DELETE' : 'POST'
+      });
+      liked = !liked;
+      likes += liked ? 1 : -1;
+      button.textContent = liked ? 'Quitar me gusta' : 'Me gusta';
+      button.setAttribute('aria-pressed', String(liked));
+      count.textContent = likes + ' me gusta';
+    } catch (error) {
+      count.textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  }, 'secondary');
+  button.setAttribute('aria-pressed', String(liked));
+  return el('div', { class: 'review-like-actions' }, button, count);
+}
+
+function commentCard(comment, request) {
+  let card;
+  const remove = comment.auth_id === session.user.authId && action('Eliminar comentario', async () => {
+    remove.disabled = true;
+    try {
+      await request('comments/' + encodeURIComponent(comment.id), { method: 'DELETE' });
+      card.remove();
+    } catch (error) {
+      remove.disabled = false;
+      card.querySelector('.comment-message').textContent = error.message;
+    }
+  }, 'secondary');
+  card = el('article', { class: 'review-comment' },
+    reviewAuthor(comment),
+    el('p', {}, comment.content),
+    comment.commentImage && el('img', {
+      class: 'comment-image',
+      src: comment.commentImage,
+      alt: 'Fotografía del comentario',
+      loading: 'lazy'
+    }),
+    el('small', { class: 'muted' }, formatDate(comment.created_at || comment.createdAt) || 'Fecha no disponible'),
+    commentLikeControls(comment, request),
+    remove && el('div', { class: 'comment-actions' }, remove),
+    el('p', { class: 'message error comment-message', role: 'status' }));
+  return card;
+}
+
+function commentForm(reviewId, gameId, request, go) {
+  if (!session.user.emailVerified) {
+    return el('p', { class: 'message' },
+      'Verifica tu correo electrónico para comentar. ', link('Verificar correo', 'verify'));
+  }
+  const message = el('p', { class: 'message', role: 'status', 'aria-live': 'polite' });
+  const input = el('input', { name: 'image', type: 'file', accept: 'image/*' });
+  const button = el('button', { type: 'submit' }, 'Publicar comentario');
+  return el('form', { class: 'comment-form', onsubmit: async event => {
+    event.preventDefault();
+    if (button.disabled) return;
+    const values = new FormData(event.currentTarget);
+    const body = new FormData();
+    body.append('content', values.get('content')?.trim() || '');
+    const image = values.get('image');
+    if (image?.size) body.append('image', image);
+    button.disabled = true;
+    message.textContent = '';
+    message.className = 'message';
+    try {
+      await request('reviews/' + encodeURIComponent(reviewId) + '/comments', {
+        method: 'POST',
+        body
+      });
+      go('game?id=' + encodeURIComponent(gameId));
+    } catch (error) {
+      message.className = 'message error';
+      message.textContent = error.message;
+      button.disabled = false;
+    }
+  } },
+    el('label', { class: 'field' }, 'Comentario',
+      el('textarea', { name: 'content', rows: 3, maxlength: 3000, required: true })),
+    el('label', { class: 'field' }, 'Fotografía (opcional)', input),
+    button,
+    message);
+}
+
+function commentsSection(review, gameId, request, go) {
+  const comments = review.comments || [];
+  return el('details', { class: 'review-comments' },
+    el('summary', {}, 'Comentarios (' + comments.length + ')'),
+    review.commentsError && el('p', { class: 'message error' }, 'No se pudieron cargar los comentarios.'),
+    comments.length ? el('div', { class: 'review-comments-list' }, comments.map(comment =>
+      commentCard(comment, request))) : muted('Todavía no hay comentarios.'),
+    commentForm(review.id, gameId, request, go));
+}
+
 function reviewForm(id, request, go) {
   if (!session.user.emailVerified) {
     return el('p', { class: 'message' },
@@ -177,20 +324,32 @@ function reviewForm(id, request, go) {
   const form = el('form', { class: 'review-form', onsubmit: async event => {
     event.preventDefault();
     if (button.disabled) return;
-    const values = Object.fromEntries(new FormData(event.currentTarget));
+    const values = new FormData(event.currentTarget);
+    const image = values.get('image');
+    const content = values.get('content')?.trim() || '';
+    const title = values.get('title')?.trim() || undefined;
     button.disabled = true;
     message.textContent = '';
     message.className = 'message';
     try {
-      await request('reviews', {
+      const result = await request('reviews', {
         method: 'POST',
         body: {
           igdbId: Number(id),
-          rating: Number(values.rating),
-          title: values.title.trim() || undefined,
-          content: values.content.trim()
+          rating: Number(values.get('rating')),
+          title,
+          content
         }
       });
+      const reviewId = result?.data?.id ?? result?.data?.reviewId;
+      if (image?.size && reviewId) {
+        const imageBody = new FormData();
+        imageBody.append('image', image);
+        await request('reviews/' + encodeURIComponent(reviewId) + '/image', {
+          method: 'POST',
+          body: imageBody
+        });
+      }
       go('game?id=' + encodeURIComponent(id));
     } catch (error) {
       message.className = 'message error';
@@ -206,6 +365,8 @@ function reviewForm(id, request, go) {
       el('input', { name: 'title', maxlength: 120 })),
     el('label', { class: 'field' }, 'Reseña',
       el('textarea', { name: 'content', rows: 5, maxlength: 5000, required: true })),
+    el('label', { class: 'field' }, 'Fotografía (opcional)',
+      el('input', { name: 'image', type: 'file', accept: 'image/*' })),
     button,
     message);
   return form;
@@ -214,7 +375,8 @@ function reviewForm(id, request, go) {
 function reviewsSection(id, reviewState, request, go) {
   const myReview = reviewState.reviews.find(review => review.auth_id === session.user.authId);
   const reviews = reviewState.reviews.length ?
-    el('div', { class: 'game-reviews' }, reviewState.reviews.map(review => reviewCard(review, request))) :
+    el('div', { class: 'game-reviews' }, reviewState.reviews.map(review =>
+      reviewCard(review, request, id, go))) :
     muted('Todavía no hay reseñas para este juego.');
   const summary = reviewState.summary && el('p', { class: 'muted review-summary' },
     number.format(reviewState.summary.averageRating || 0) + '/5 · ' +

@@ -11,8 +11,14 @@ export async function api(path, { method = 'GET', body, signal, query, auth = tr
   const headers = new Headers({ Accept: 'application/json' });
   if (auth && session.token) headers.set('Authorization', 'Bearer ' + session.token);
   if (body !== undefined) {
-    headers.set('Content-Type', 'application/json');
-    body = JSON.stringify(body);
+    const isMultipart = typeof FormData !== 'undefined' &&
+      (body instanceof FormData || Object.prototype.toString.call(body) === '[object FormData]');
+    if (isMultipart) {
+      // El navegador agrega automáticamente el boundary del multipart.
+    } else {
+      headers.set('Content-Type', 'application/json');
+      body = JSON.stringify(body);
+    }
   }
   let response;
   try {

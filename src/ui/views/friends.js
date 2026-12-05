@@ -1,23 +1,27 @@
-import { data, segment } from '../../domain/api.js';
+import { data, segment } from '../../domain/api.js?v=8';
 import { session } from '../../domain/session.js';
 import { action, el, link, muted, title } from '../components.js';
+import { loadProtectedImage, profileImagePath } from '../profile-image.js';
 
 function initials(user) {
   const value = user.name?.trim() || user.username?.trim() || '?';
   return value.split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase();
 }
 
-function profileAvatar(user, className = 'profile-avatar') {
-  return el('div', { class: className, 'aria-hidden': 'true' }, initials(user));
+async function profileAvatar(user, className = 'profile-avatar') {
+  const imageUrl = await loadProtectedImage(profileImagePath(user));
+  const avatar = el('div', { class: className, 'aria-hidden': 'true' }, initials(user));
+  if (imageUrl) avatar.prepend(el('img', { src: imageUrl, alt: '' }));
+  return avatar;
 }
 
 function section(heading, content) {
   return el('section', { class: 'profile-section' }, el('h2', {}, heading), content);
 }
 
-function friendCard(friend) {
+async function friendCard(friend) {
   const card = el('article', { class: 'profile-friend' },
-    profileAvatar(friend, 'profile-friend-avatar'),
+    await profileAvatar(friend, 'profile-friend-avatar'),
     el('div', {},
       el('strong', {}, friend.name || 'Usuario'),
       friend.username ? el('p', { class: 'muted' }, '@' + friend.username) :
@@ -69,7 +73,7 @@ function operationButton(label, task, go, message, path = 'friends', className =
   return button;
 }
 
-function requestCard(user, request, direction, requestApi, go) {
+async function requestCard(user, request, direction, requestApi, go) {
   const message = el('p', { class: 'message profile-action-message', role: 'status', 'aria-live': 'polite' });
   const authId = requestUserId(request, direction);
   const id = requestId(request);
@@ -80,7 +84,7 @@ function requestCard(user, request, direction, requestApi, go) {
     operationButton('Cancelar solicitud', () => requestApi('friends/requests/' + encodeURIComponent(id), { method: 'DELETE' }), go, message)
   ];
   return el('article', { class: 'profile-request' },
-    profileAvatar(user, 'profile-friend-avatar'),
+    await profileAvatar(user, 'profile-friend-avatar'),
     el('div', { class: 'profile-request-copy' },
       el('strong', {}, user.name || 'Usuario'),
       user.username ? el('p', { class: 'muted' }, '@' + user.username) :
@@ -123,14 +127,14 @@ export async function friends({ get, request, go }) {
     muted('Administra tus solicitudes y consulta los perfiles de tus amigos.'),
     unavailable && el('p', { class: 'message error' }, 'No se pudieron cargar todas las solicitudes de amistad.'),
     section('Solicitudes recibidas', incomingProfiles.length ?
-      el('div', { class: 'profile-requests' }, incomingProfiles.map(item =>
-        requestCard(item, item.request, 'incoming', request, go))) :
+      el('div', { class: 'profile-requests' }, await Promise.all(incomingProfiles.map(item =>
+        requestCard(item, item.request, 'incoming', request, go)))) :
       muted('No tienes solicitudes recibidas.')),
     section('Solicitudes enviadas', outgoingProfiles.length ?
-      el('div', { class: 'profile-requests' }, outgoingProfiles.map(item =>
-        requestCard(item, item.request, 'outgoing', request, go))) :
+      el('div', { class: 'profile-requests' }, await Promise.all(outgoingProfiles.map(item =>
+        requestCard(item, item.request, 'outgoing', request, go)))) :
       muted('No tienes solicitudes enviadas.')),
     section('Amigos', friendProfiles.length ?
-      el('div', { class: 'profile-friends' }, friendProfiles.map(friendCard)) :
+      el('div', { class: 'profile-friends' }, await Promise.all(friendProfiles.map(friendCard))) :
       muted('Todavía no tienes amistades aceptadas.')));
 }

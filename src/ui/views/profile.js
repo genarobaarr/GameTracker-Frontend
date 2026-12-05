@@ -1,7 +1,8 @@
-import { data, segment } from '../../domain/api.js';
+import { data, segment } from '../../domain/api.js?v=8';
 import { session } from '../../domain/session.js';
 import { el, link, muted, title, action } from '../components.js';
 import { gameCover } from './games.js';
+import { isAllowedProfileImage, loadProtectedImage, profileImagePath } from '../profile-image.js';
 
 const date = new Intl.DateTimeFormat('es-MX', { dateStyle: 'long', timeZone: 'UTC' });
 
@@ -15,8 +16,16 @@ function initials(user) {
   return value.split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase();
 }
 
-function profileAvatar(user, className = 'profile-avatar') {
-  return el('div', { class: className, 'aria-hidden': 'true' }, initials(user));
+async function loadProfileImage(user) {
+  return loadProtectedImage(profileImagePath(user));
+}
+
+function profileAvatar(user, className = 'profile-avatar', imageUrl) {
+  const avatar = el('div', { class: className, 'aria-hidden': 'true' }, initials(user));
+  if (imageUrl) {
+    avatar.prepend(el('img', { src: imageUrl, alt: '', onerror: event => event.currentTarget.remove() }));
+  }
+  return avatar;
 }
 
 function stat(label, value) {
@@ -86,6 +95,59 @@ function friendshipActions(user, statusResult, requestApi, go, username) {
   return el('div', { class: 'profile-actions' }, buttons, message);
 }
 
+function profilePhotoForm(request, go) {
+  const message = el('p', { class: 'message', role: 'status', 'aria-live': 'polite' });
+  const refreshProfile = () => go('profile?updated=' + Date.now());
+  const input = el('input', { name: 'image', type: 'file', accept: 'image/jpeg,image/png', required: true });
+  const submit = el('button', { type: 'submit' }, 'Actualizar fotografía');
+  const remove = action('Eliminar fotografía', async () => {
+    remove.disabled = true;
+    try {
+      await request('auth/me/profile-image', { method: 'DELETE' });
+      refreshProfile();
+    } catch (error) {
+      message.className = 'message error';
+      message.textContent = error.message;
+      remove.disabled = false;
+    }
+  }, 'secondary');
+  return el('form', { class: 'profile-photo-form', onsubmit: async event => {
+    event.preventDefault();
+    if (submit.disabled) return;
+    const values = new FormData(event.currentTarget);
+    const file = values.get('image');
+    if (typeof File === 'undefined' || !(file instanceof File) || !file.size) {
+      message.className = 'message error';
+      message.textContent = 'Selecciona una imagen antes de continuar.';
+      return;
+    }
+    if (!isAllowedProfileImage(file)) {
+      message.className = 'message error';
+      message.textContent = 'La imagen debe estar en formato JPG o PNG.';
+      return;
+    }
+    const body = new FormData();
+    body.append('image', file);
+    submit.disabled = true;
+    remove.disabled = true;
+    message.textContent = '';
+    message.className = 'message';
+    try {
+      const result = await request('auth/me/profile', { method: 'PATCH', body });
+      if (result.user) session.user = result.user;
+      refreshProfile();
+    } catch (error) {
+      message.className = 'message error';
+      message.textContent = error.message;
+      submit.disabled = false;
+      remove.disabled = false;
+    }
+  } },
+    el('label', { class: 'field' }, 'Selecciona una imagen', input),
+    el('div', { class: 'actions' }, submit, remove),
+    message);
+}
+
 function favoriteCard(game) {
   return link([gameCover(game), el('h3', {}, game.name || 'Juego ' + game.igdbId)],
     'game?id=' + encodeURIComponent(game.igdbId), 'profile-game-card');
@@ -153,12 +215,13 @@ export async function profile({ get, request, query, go }) {
     result.reviewsPagination?.total ?? reviews.length;
   const likesCount = reviewSummary?.totalLikesReceived ?? result.reviewsSummary?.totalLikesReceived ?? 0;
   const user = { ...session.user, ...result };
+  const profileImage = await loadProfileImage(user);
 
   return el('article', { class: 'profile-page' },
     link(isOwnProfile ? 'Volver al catálogo' : 'Volver a la búsqueda',
       isOwnProfile ? 'home' : 'home?q=' + segment(username)),
     el('section', { class: 'profile-header panel' },
-      profileAvatar(user),
+      profileAvatar(user, 'profile-avatar', profileImage),
       el('div', { class: 'profile-identity' },
         title(user.name || (isOwnProfile ? 'Mi perfil' : 'Perfil de usuario')),
         el('p', { class: 'muted' }, '@' + user.username),
@@ -171,6 +234,7 @@ export async function profile({ get, request, query, go }) {
         stat('Favoritos', favoritesCount),
         stat('Reseñas', reviewsCount),
         stat('Me gusta', likesCount))),
+    isOwnProfile && section('Fotografía de perfil', profilePhotoForm(request, go)),
     section('Favoritos', favoriteGames.length ?
       el('div', { class: 'profile-games' }, favoriteGames.map(favoriteCard)) :
       muted('Todavía no tienes juegos favoritos.')),
