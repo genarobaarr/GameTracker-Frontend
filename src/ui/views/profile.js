@@ -154,10 +154,12 @@ function favoriteCard(game) {
 }
 
 function reviewCard(review) {
+  const gameId = review.igdb_id || review.igdbId;
   return el('article', { class: 'profile-review' },
     el('div', { class: 'profile-review-heading' },
       el('strong', {}, review.title || 'Reseña'),
-      review.rating != null && el('span', { class: 'rating' }, Math.round(review.rating) + '/100')),
+      review.rating != null && el('span', { class: 'rating' }, Math.round(review.rating) + '/5')),
+    gameId && link('Ver juego', 'game?id=' + encodeURIComponent(gameId), 'profile-review-game'),
     review.content && el('p', {}, review.content),
     formatDate(review.created_at || review.createdAt) &&
       el('small', { class: 'muted' }, formatDate(review.created_at || review.createdAt)));
@@ -188,6 +190,21 @@ async function loadFavorites(get, result, isOwnProfile) {
   }
 }
 
+async function loadReviews(get, result) {
+  const fallback = Array.isArray(result.reviews) ? result.reviews : [];
+  if (!result.authId) return fallback;
+
+  try {
+    const response = data(await get('reviews/user/' + encodeURIComponent(result.authId), {
+      page: 1,
+      limit: 50
+    }));
+    return Array.isArray(response?.reviews) ? response.reviews : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 export async function profile({ get, request, query, go }) {
   const requestedUsername = query.get('username')?.trim();
   const username = requestedUsername || session.user.username;
@@ -195,7 +212,7 @@ export async function profile({ get, request, query, go }) {
   const result = data(await get('auth/users/' + segment(username)));
   const friends = Array.isArray(result.friends) ? result.friends : [];
   const library = await loadFavorites(get, result, isOwnProfile);
-  const reviews = Array.isArray(result.reviews) ? result.reviews : [];
+  const reviews = await loadReviews(get, result);
   const favoriteGames = await loadFavoriteGames(get, library);
   let friendsSummary = null;
   let reviewSummary = null;
