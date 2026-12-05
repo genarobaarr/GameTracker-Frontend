@@ -169,9 +169,23 @@ async function loadFavoriteGames(get, library) {
     try {
       return await get('games/' + encodeURIComponent(igdbId));
     } catch {
-      return null;
+      return { igdbId, name: 'Juego ' + igdbId };
     }
   }))).filter(Boolean);
+}
+
+async function loadFavorites(get, result, isOwnProfile) {
+  const fallback = Array.isArray(result.library) ? result.library : [];
+  if (!result.authId) return fallback;
+
+  try {
+    const path = isOwnProfile ? 'favorites' :
+      'favorites/user/' + encodeURIComponent(result.authId);
+    const response = data(await get(path, { page: 1, limit: 50 }));
+    return Array.isArray(response) ? response : fallback;
+  } catch {
+    return fallback;
+  }
 }
 
 export async function profile({ get, request, query, go }) {
@@ -180,7 +194,7 @@ export async function profile({ get, request, query, go }) {
   const isOwnProfile = username.toLowerCase() === session.user.username.toLowerCase();
   const result = data(await get('auth/users/' + segment(username)));
   const friends = Array.isArray(result.friends) ? result.friends : [];
-  const library = Array.isArray(result.library) ? result.library : [];
+  const library = await loadFavorites(get, result, isOwnProfile);
   const reviews = Array.isArray(result.reviews) ? result.reviews : [];
   const favoriteGames = await loadFavoriteGames(get, library);
   let friendsSummary = null;
