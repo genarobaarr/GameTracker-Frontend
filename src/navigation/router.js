@@ -2,10 +2,11 @@ import { api, segment } from '../domain/api.js?v=8';
 import { session } from '../domain/session.js';
 import { action, el, link, muted, panel, title } from '../ui/components.js';
 import { forgot, login, register, reset, verify } from '../ui/views/auth.js';
-import { home } from '../ui/views/games.js';
-import { gameDetail } from '../ui/views/game-detail.js?v=7';
+import { home } from '../ui/views/games.js?v=4';
+import { gameDetail } from '../ui/views/game-detail.js?v=8';
 import { profile } from '../ui/views/profile.js?v=11';
 import { friends } from '../ui/views/friends.js';
+import { leaderboards } from '../ui/views/leaderboards.js?v=3';
 import { themeToggle } from '../ui/theme.js';
 
 const routes = new Map([
@@ -17,7 +18,8 @@ const routes = new Map([
   ['home', ['Inicio', home, true]],
   ['game', ['Detalle del juego', gameDetail, true]],
   ['profile', ['Mi perfil', profile, true]],
-  ['friends', ['Amistades', friends, true]]
+  ['friends', ['Amistades', friends, true]],
+  ['leaderboards', ['Leaderboards', leaderboards, true]]
 ]);
 
 export function startRouter(header, content) {
@@ -49,14 +51,21 @@ export function startRouter(header, content) {
         el('p', { class: 'account-menu-user muted' }, '@' + user.username),
         link('Mi perfil', 'profile', 'menu-link'),
         link('Amistades', 'friends', 'menu-link'),
+        link('Leaderboards', 'leaderboards', 'menu-link'),
         themeToggle(),
         action('Cerrar sesión', () => {
           session.clear();
           go('login');
         })));
 
+    const brand = link(el('img', {
+      src: './src/resources/LogoGameTracker.png',
+      alt: 'GameTracker',
+      class: 'header-logo'
+    }), user ? 'home' : 'login', 'brand');
     header.replaceChildren(el('div', { class: 'topbar' },
-      link([el('span', { class: 'brand-icon', 'aria-hidden': 'true' }, 'G'), 'GameTracker'], user ? 'home' : 'login', 'brand'),
+      brand,
+      user && link('Marcadores', 'leaderboards', 'header-link'),
       search,
       accountMenu));
   }
@@ -73,7 +82,7 @@ export function startRouter(header, content) {
     if (route && !route[2] && session.user) return go('home');
     navigation(key, query);
     document.title = route ? route[0] + ' | GameTracker' : 'Página desconocida | GameTracker';
-    content.className = route && !['home', 'game', 'profile', 'friends'].includes(key) ? 'auth-layout' : 'main-layout';
+    content.className = route && !['home', 'game', 'profile', 'friends', 'leaderboards'].includes(key) ? 'auth-layout' : 'main-layout';
     if (!route) {
       content.replaceChildren(title('Página desconocida'), link('Volver', session.user ? 'home' : 'login'));
       return;

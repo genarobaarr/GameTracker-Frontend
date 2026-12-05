@@ -1,6 +1,6 @@
 import { data, items, segment } from '../../domain/api.js?v=8';
 import { session } from '../../domain/session.js';
-import { action, el, link, muted, title } from '../components.js';
+import { action, el, link, muted } from '../components.js';
 import { loadProtectedImage, profileImagePath } from '../profile-image.js';
 
 export function gameCover(game) {
@@ -19,7 +19,7 @@ function card(game, term) {
     rating != null && el('span', { class: 'rating', 'aria-label': Math.round(rating) + ' de 100' }, Math.round(rating) + '/100')], 'game?' + params, 'game-card');
 }
 
-function shelf(heading, games, term) {
+export function shelf(heading, games, term) {
   const track = el('div', { class: 'shelf-track', tabindex: 0, 'aria-label': heading }, games.map(game => card(game, term)));
   const scroll = direction => track.scrollBy({ left: direction * track.clientWidth * 0.85, behavior: 'smooth' });
   const previous = action('‹', () => scroll(-1), 'shelf-arrow');
@@ -62,8 +62,8 @@ function userResults(heading, users) {
 
 export async function home({ get, query }) {
   const q = query.get('q')?.trim();
-  const heading = el('div', { class: 'hero' }, title('GameTracker'),
-    !session.user.emailVerified && link('Verificar correo electrónico', 'verify'));
+  const heading = !session.user.emailVerified &&
+    el('div', { class: 'hero' }, link('Verificar correo electrónico', 'verify'));
   if (q) {
     const [usersResult, gamesResult] = await Promise.allSettled([
       get('auth/users/search', { q, limit: 12 }),

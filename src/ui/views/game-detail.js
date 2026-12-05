@@ -1,7 +1,7 @@
-import { data, segment } from '../../domain/api.js?v=8';
+import { data, items, segment } from '../../domain/api.js?v=8';
 import { session } from '../../domain/session.js';
 import { action, el, link, muted, title } from '../components.js';
-import { gameCover } from './games.js';
+import { gameCover, shelf } from './games.js?v=4';
 import { loadProtectedImage, profileImagePath } from '../profile-image.js';
 
 const date = new Intl.DateTimeFormat('es-MX', { dateStyle: 'long', timeZone: 'UTC' });
@@ -29,6 +29,23 @@ function igdbLink(value) {
     return null;
   }
   return null;
+}
+
+async function loadSimilarGames(get, game, id) {
+  const genres = [...new Set((game.genres || []).map(genre => genre.name?.trim()).filter(Boolean))];
+  const results = await Promise.allSettled(genres.map(genre =>
+    get('games/by-genre/' + segment(genre), { limit: 13 })));
+  const seen = new Set([String(id), String(game.igdbId ?? id)]);
+  const games = results.flatMap(result => result.status === 'fulfilled' ? items(result.value) : [])
+    .filter(candidate => {
+      const key = String(candidate.igdbId);
+      if (!candidate.igdbId || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    }).slice(0, 12);
+  const failed = results.some(result => result.status === 'rejected');
+  if (!games.length && failed) games.searchFailed = true;
+  return { games, partialFailure: games.length > 0 && failed };
 }
 
 async function loadFavoriteState(get, id) {
@@ -403,9 +420,10 @@ export async function gameDetail({ get, request, query, go }) {
     return [title('Juego no disponible'), muted('El identificador del juego no es válido.'), back];
   }
   const game = await get('games/' + id);
-  const [favoriteResult, reviewsResult] = await Promise.all([
+  const [favoriteResult, reviewsResult, similarResult] = await Promise.all([
     loadFavoriteState(get, id),
-    loadReviews(get, id)
+    loadReviews(get, id),
+    loadSimilarGames(get, game, id)
   ]);
   reviewsResult.reviews = await loadReviewAuthors(get, reviewsResult.reviews);
   const facts = [
@@ -433,5 +451,8 @@ export async function gameDetail({ get, request, query, go }) {
     el('section', { class: 'panel detail-copy' }, el('h2', {}, 'Sinopsis'),
       game.summary ? el('p', {}, game.summary) : muted('Sin sinopsis disponible.'),
       game.storyline && el('h2', {}, 'Historia'), game.storyline && el('p', {}, game.storyline)),
+    el('div', { class: 'detail-similar' },
+      shelf('Juegos similares', similarResult.games, term),
+      similarResult.partialFailure && muted('No se pudieron consultar todos los géneros. Se muestran los resultados disponibles.')),
     reviewsSection(id, reviewsResult, request, go));
 }
