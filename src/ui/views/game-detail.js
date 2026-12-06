@@ -186,10 +186,27 @@ export function reviewAuthor(review) {
 }
 
 function reviewCard(review, request, gameId, go) {
-  return el('article', { class: 'game-review' },
+  const owner = review.auth_id === session.user.authId || review.authId === session.user.authId;
+  const ageMinutes = (Date.now() - Date.parse(review.created_at || review.createdAt)) / 60000;
+  const withinWindow = Number.isFinite(ageMinutes) && ageMinutes <= 30;
+  const message = el('p', { class: 'message error review-owner-message', role: 'status' });
+  const card = el('article', { class: 'game-review' },
     el('div', { class: 'game-review-heading' },
       reviewAuthor(review),
-      el('span', { class: 'rating' }, String(review.rating) + '/5')),
+      el('div', { class: 'game-review-heading-actions' },
+        el('span', { class: 'rating' }, String(review.rating) + '/5'),
+        owner && el('details', { class: 'review-menu' },
+          el('summary', { 'aria-label': 'Opciones de tu reseña' }, '•••'),
+          el('div', { class: 'review-menu-panel' }, [
+            withinWindow && action('Editar', () => card.replaceChildren(editReviewForm(review, request, gameId, go)), 'secondary'),
+            !withinWindow && muted('Solo puedes editar tu reseña durante los primeros 30 minutos.'),
+            action('Eliminar', async event => {
+              const button = event.currentTarget;
+              button.disabled = true;
+              try { await request('reviews/' + encodeURIComponent(review.id), { method: 'DELETE' }); go('game?id=' + encodeURIComponent(gameId)); }
+              catch (error) { message.textContent = error.message; button.disabled = false; }
+            }, 'secondary')
+          ])))),
     review.title && el('strong', { class: 'game-review-title' }, review.title),
     el('p', {}, review.content),
     review.reviewImage && el('img', {
@@ -200,7 +217,30 @@ function reviewCard(review, request, gameId, go) {
     }),
     el('small', { class: 'muted' }, formatDate(review.created_at || review.createdAt) || 'Fecha no disponible'),
     reviewLikeControls(review, request),
-    commentsSection(review, gameId, request, go));
+    commentsSection(review, gameId, request, go), message);
+  return card;
+}
+
+function editReviewForm(review, request, gameId, go) {
+  const message = el('p', { class: 'message', role: 'status', 'aria-live': 'polite' });
+  const button = el('button', { type: 'submit' }, 'Guardar cambios');
+  return el('form', { class: 'review-form', onsubmit: async event => {
+    event.preventDefault();
+    const values = new FormData(event.currentTarget);
+    button.disabled = true;
+    try {
+      await request('reviews/' + encodeURIComponent(review.id), { method: 'PUT', body: {
+        rating: Number(values.get('rating')), title: values.get('title')?.trim() || undefined,
+        content: values.get('content')?.trim() || ''
+      } });
+      go('game?id=' + encodeURIComponent(gameId));
+    } catch (error) { message.className = 'message error'; message.textContent = error.message; button.disabled = false; }
+  } },
+    el('label', { class: 'field' }, 'Calificación', el('select', { name: 'rating', required: true },
+      [1, 2, 3, 4, 5].map(value => el('option', { value, selected: value === Number(review.rating) }, value + '/5')))),
+    el('label', { class: 'field' }, 'Título (opcional)', el('input', { name: 'title', maxlength: 120, value: review.title || '' })),
+    el('label', { class: 'field' }, 'Reseña', el('textarea', { name: 'content', rows: 5, maxlength: 5000, required: true }, review.content || '')),
+    el('div', { class: 'actions' }, button, action('Cancelar', () => go('game?id=' + encodeURIComponent(gameId)), 'secondary')), message);
 }
 
 export function reviewLikeControls(review, request) {

@@ -3,7 +3,7 @@ import { data, segment } from '../../domain/api.js?v=8';
 import { el, link, muted, title } from '../components.js';
 import { pageNumber, pagination } from '../pagination.js';
 import { gameCover } from './games.js?v=5';
-import { reviewAuthor, reviewLikeControls } from './game-detail.js?v=9';
+import { reviewAuthor, reviewLikeControls } from './game-detail.js?v=10';
 
 function reviewImage(review) {
   if (!review.image_url) return null;

@@ -126,6 +126,9 @@ export async function friends({ get, request, go }) {
     title('Amistades'),
     muted('Administra tus solicitudes y consulta los perfiles de tus amigos.'),
     unavailable && el('p', { class: 'message error' }, 'No se pudieron cargar todas las solicitudes de amistad.'),
+    section('Amigos', friendProfiles.length ?
+      el('div', { class: 'profile-friends' }, await Promise.all(friendProfiles.map(friendCard))) :
+      muted('TodavÃ­a no tienes amistades aceptadas.')),
     section('Solicitudes recibidas', incomingProfiles.length ?
       el('div', { class: 'profile-requests' }, await Promise.all(incomingProfiles.map(item =>
         requestCard(item, item.request, 'incoming', request, go)))) :
@@ -134,7 +137,5 @@ export async function friends({ get, request, go }) {
       el('div', { class: 'profile-requests' }, await Promise.all(outgoingProfiles.map(item =>
         requestCard(item, item.request, 'outgoing', request, go)))) :
       muted('No tienes solicitudes enviadas.')),
-    section('Amigos', friendProfiles.length ?
-      el('div', { class: 'profile-friends' }, await Promise.all(friendProfiles.map(friendCard))) :
-      muted('Todavía no tienes amistades aceptadas.')));
+    );
 }

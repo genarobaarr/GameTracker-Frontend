@@ -37,7 +37,8 @@ function routeFor(filters) {
 }
 
 function filterForm(filters, go) {
-  const period = el('select', { name: 'period', id: 'leaderboard-period' },
+  const period = el('select', { name: 'period', id: 'leaderboard-period', onchange: event =>
+    go(routeFor({ board: filters.board, period: event.currentTarget.value })) },
     PERIODS.map(([value, label]) => el('option', {
       value,
       selected: value === filters.period
@@ -47,8 +48,7 @@ function filterForm(filters, go) {
     const values = Object.fromEntries(new FormData(event.currentTarget));
     go(routeFor({ board: filters.board, period: values.period }));
   } },
-    el('label', { class: 'field leaderboard-period-field' }, 'Periodo', period),
-    el('button', { type: 'submit' }, 'Aplicar'));
+    el('label', { class: 'field leaderboard-period-field' }, 'Periodo', period));
 }
 
 function tabs(filters) {
@@ -188,12 +188,12 @@ export async function leaderboards({ get, query, go }) {
 
   return el('article', { class: 'leaderboards-page' },
     link('Volver al inicio', 'home'),
-    title('Leaderboards'),
+    title('Marcadores'),
     muted('Rankings calculados por likes de reseñas y comentarios.'),
     tabs(filters),
     filterForm(filters, go),
     el('div', { class: 'leaderboard-heading' },
-      el('h2', {}, 'Leaderboard de ' + board.label.toLowerCase()),
+      el('h2', {}, 'Marcadores de ' + board.label.toLowerCase()),
       el('span', { class: 'muted' }, periodLabels.get(filters.period))),
     rows.length ? el('div', { class: 'leaderboard-list' }, rows) : muted('No hay resultados para este periodo.'),
     current);

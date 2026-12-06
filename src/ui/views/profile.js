@@ -2,7 +2,7 @@ import { data, segment } from '../../domain/api.js?v=8';
 import { session } from '../../domain/session.js';
 import { el, link, muted, title, action } from '../components.js';
 import { gameCover } from './games.js';
-import { isAllowedProfileImage, loadProtectedImage, profileImagePath } from '../profile-image.js';
+import { loadProtectedImage, profileImagePath } from '../profile-image.js';
 
 const date = new Intl.DateTimeFormat('es-MX', { dateStyle: 'long', timeZone: 'UTC' });
 
@@ -95,59 +95,6 @@ function friendshipActions(user, statusResult, requestApi, go, username) {
   return el('div', { class: 'profile-actions' }, buttons, message);
 }
 
-function profilePhotoForm(request, go) {
-  const message = el('p', { class: 'message', role: 'status', 'aria-live': 'polite' });
-  const refreshProfile = () => go('profile?updated=' + Date.now());
-  const input = el('input', { name: 'image', type: 'file', accept: 'image/jpeg,image/png', required: true });
-  const submit = el('button', { type: 'submit' }, 'Actualizar fotografía');
-  const remove = action('Eliminar fotografía', async () => {
-    remove.disabled = true;
-    try {
-      await request('auth/me/profile-image', { method: 'DELETE' });
-      refreshProfile();
-    } catch (error) {
-      message.className = 'message error';
-      message.textContent = error.message;
-      remove.disabled = false;
-    }
-  }, 'secondary');
-  return el('form', { class: 'profile-photo-form', onsubmit: async event => {
-    event.preventDefault();
-    if (submit.disabled) return;
-    const values = new FormData(event.currentTarget);
-    const file = values.get('image');
-    if (typeof File === 'undefined' || !(file instanceof File) || !file.size) {
-      message.className = 'message error';
-      message.textContent = 'Selecciona una imagen antes de continuar.';
-      return;
-    }
-    if (!isAllowedProfileImage(file)) {
-      message.className = 'message error';
-      message.textContent = 'La imagen debe estar en formato JPG o PNG.';
-      return;
-    }
-    const body = new FormData();
-    body.append('image', file);
-    submit.disabled = true;
-    remove.disabled = true;
-    message.textContent = '';
-    message.className = 'message';
-    try {
-      const result = await request('auth/me/profile', { method: 'PATCH', body });
-      if (result.user) session.user = result.user;
-      refreshProfile();
-    } catch (error) {
-      message.className = 'message error';
-      message.textContent = error.message;
-      submit.disabled = false;
-      remove.disabled = false;
-    }
-  } },
-    el('label', { class: 'field' }, 'Selecciona una imagen', input),
-    el('div', { class: 'actions' }, submit, remove),
-    message);
-}
-
 function favoriteCard(game) {
   return link([gameCover(game), el('h3', {}, game.name || 'Juego ' + game.igdbId)],
     'game?id=' + encodeURIComponent(game.igdbId), 'profile-game-card');
@@ -155,11 +102,15 @@ function favoriteCard(game) {
 
 function reviewCard(review) {
   const gameId = review.igdb_id || review.igdbId;
+  const game = review.game && { ...review.game, igdbId: review.game.igdbId || gameId };
+  const gamePath = 'game?id=' + encodeURIComponent(gameId);
   return el('article', { class: 'profile-review' },
+    game && el('div', { class: 'profile-review-game' },
+      link([gameCover(game), el('h3', {}, game.name || 'Juego ' + gameId)], gamePath, 'profile-review-game-link'),
+      link('Ver', gamePath, 'profile-review-game-button')),
     el('div', { class: 'profile-review-heading' },
       el('strong', {}, review.title || 'Reseña'),
       review.rating != null && el('span', { class: 'rating' }, Math.round(review.rating) + '/5')),
-    gameId && link('Ver juego', 'game?id=' + encodeURIComponent(gameId), 'profile-review-game'),
     review.content && el('p', {}, review.content),
     formatDate(review.created_at || review.createdAt) &&
       el('small', { class: 'muted' }, formatDate(review.created_at || review.createdAt)));
@@ -199,7 +150,17 @@ async function loadReviews(get, result) {
       page: 1,
       limit: 50
     }));
-    return Array.isArray(response?.reviews) ? response.reviews : fallback;
+    const reviews = Array.isArray(response?.reviews) ? response.reviews : fallback;
+    return Promise.all(reviews.map(async review => {
+      if (review.game?.cover || review.game?.name) return review;
+      const igdbId = review.igdb_id || review.igdbId;
+      if (!igdbId) return review;
+      try {
+        return { ...review, game: await get('games/' + encodeURIComponent(igdbId)) };
+      } catch {
+        return review;
+      }
+    }));
   } catch {
     return fallback;
   }
@@ -265,7 +226,6 @@ export async function profile({ get, request, query, go }) {
         stat('Favoritos', favoritesCount),
         stat('Reseñas', reviewsCount),
         stat('Me gusta', likesCount))),
-    isOwnProfile && section('Fotografía de perfil', profilePhotoForm(request, go)),
     section('Favoritos', favoriteGames.length ?
       el('div', { class: 'profile-games' }, favoriteGames.map(favoriteCard)) :
       muted('Todavía no tienes juegos favoritos.')),

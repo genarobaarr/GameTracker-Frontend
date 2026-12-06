@@ -14,11 +14,9 @@ export function gameCover(game) {
 function card(game, term) {
   const params = new URLSearchParams({ id: game.igdbId });
   if (term) params.set('from', term);
-  const rating = game.totalRating ?? game.rating;
   return link([gameCover(game),
     el('h3', {}, game.name || 'Juego ' + game.igdbId),
-    game.reviewsCount != null && el('span', { class: 'muted' }, game.reviewsCount + ' reseñas en GameTracker'),
-    rating != null && el('span', { class: 'rating', 'aria-label': Math.round(rating) + ' de 100' }, Math.round(rating) + '/100')], 'game?' + params, 'game-card');
+    game.reviewsCount != null && el('span', { class: 'muted' }, game.reviewsCount + ' reseñas')], 'game?' + params, 'game-card');
 }
 
 export function shelf(heading, games, term) {

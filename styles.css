@@ -471,16 +471,42 @@ footer {
 .leaderboard-filters {
   display: flex;
   align-items: end;
+  justify-content: flex-end;
   flex-wrap: wrap;
   gap: .7rem;
-  padding: .9rem;
-  background: var(--surface);
-  border: 1px solid var(--separator);
-  border-radius: .55rem;
+  padding: 0;
 }
 
 .leaderboard-period-field {
   width: min(100%, 15rem);
+}
+
+.settings-account {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .25rem;
+  margin: .5rem auto 1.5rem;
+  text-align: center;
+}
+
+.settings-avatar {
+  width: 7rem;
+  height: 7rem;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--accent);
+  color: white;
+  font-size: 1.7rem;
+  font-weight: 700;
+}
+
+.settings-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .leaderboard-heading {
@@ -1087,6 +1113,46 @@ footer {
   border-radius: .5rem;
 }
 
+.profile-review-game {
+  display: flex;
+  align-items: end;
+  gap: .75rem;
+  margin-bottom: .7rem;
+}
+
+.profile-review-game-link {
+  display: flex;
+  align-items: end;
+  gap: .65rem;
+  min-width: 0;
+  flex: 1;
+  text-decoration: none;
+}
+
+.profile-review-game-link .cover {
+  flex: 0 0 5rem;
+  aspect-ratio: 3 / 4;
+}
+
+.profile-review-game-link h3 {
+  margin: 0 0 .25rem;
+  overflow-wrap: anywhere;
+}
+
+.profile-review-game-button {
+  display: inline-block;
+  padding: .5rem .8rem;
+  border-radius: .4rem;
+  background: #b42318;
+  color: #fff;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.profile-review-game-button:hover {
+  background: #d92d20;
+}
+
 .profile-review-heading {
   display: flex;
   justify-content: space-between;
@@ -1195,6 +1261,46 @@ footer {
   display: flex;
   justify-content: space-between;
   gap: .75rem;
+}
+
+.game-review-heading-actions {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+}
+
+.review-menu {
+  position: relative;
+}
+
+.review-menu summary {
+  cursor: pointer;
+  padding: .15rem .35rem;
+  color: var(--muted);
+  list-style: none;
+}
+
+.review-menu summary::-webkit-details-marker {
+  display: none;
+}
+
+.review-menu-panel {
+  position: absolute;
+  z-index: 2;
+  top: 100%;
+  right: 0;
+  display: grid;
+  min-width: 15rem;
+  gap: .45rem;
+  padding: .65rem;
+  background: var(--surface);
+  border: 1px solid var(--separator);
+  border-radius: .45rem;
+  box-shadow: 0 .5rem 1.5rem rgb(0 0 0 / .25);
+}
+
+.review-owner-message {
+  margin: .5rem 0 0;
 }
 
 .game-review-author,
