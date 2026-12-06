@@ -1,6 +1,7 @@
 import { data, segment } from '../../domain/api.js';
 import { el, link, muted, title } from '../components.js';
 import { loadProtectedImage, profileImagePath } from '../profile-image.js';
+import { gameCover } from './games.js?v=5';
 
 const PERIODS = [
   ['all', 'Todo el tiempo'],
@@ -127,6 +128,10 @@ async function userRow(entry, fallbackRank, get, cache) {
 async function reviewRow(entry, fallbackRank, get, cache) {
   const user = await loadUser(get, cache, entry.auth_id || entry.authId);
   const gameId = entry.igdb_id || entry.igdbId;
+  let game = null;
+  if (gameId) {
+    try { game = await get('games/' + encodeURIComponent(gameId)); } catch { /* keep the review visible without its cover */ }
+  }
   const copy = el('div', { class: 'leaderboard-entry-copy' },
     el('strong', {}, entry.title || 'Reseña sin título'),
     authorLink(user, entry.auth_id || 'Usuario'),
@@ -136,13 +141,23 @@ async function reviewRow(entry, fallbackRank, get, cache) {
     gameId && link('Ver juego', 'game?id=' + encodeURIComponent(gameId), 'leaderboard-inline-link'));
   return el('article', { class: 'leaderboard-entry leaderboard-review-entry' },
     rankNode(entry, fallbackRank),
-    el('div', { class: 'leaderboard-entry-icon', 'aria-hidden': 'true' }, 'R'),
+    game ? el('div', { class: 'leaderboard-review-cover' }, gameCover(game)) : el('div', { class: 'leaderboard-entry-icon', 'aria-hidden': 'true' }, 'R'),
     copy,
     el('strong', { class: 'leaderboard-score' }, likes(entry.likes_count)));
 }
 
 async function commentRow(entry, fallbackRank, get, cache) {
   const user = await loadUser(get, cache, entry.auth_id || entry.authId);
+  let game = null;
+  const reviewId = entry.review_id || entry.reviewId;
+  if (reviewId) {
+    try {
+      const reviewResult = await get('reviews/' + encodeURIComponent(reviewId));
+      const review = reviewResult?.data || reviewResult;
+      const gameId = review?.igdb_id || review?.igdbId;
+      if (gameId) game = await get('games/' + encodeURIComponent(gameId));
+    } catch { /* keep the comment visible without its cover */ }
+  }
   const copy = el('div', { class: 'leaderboard-entry-copy' },
     el('strong', {}, authorLink(user, entry.auth_id || 'Usuario')),
     el('span', { class: 'leaderboard-excerpt' }, entry.content || 'Comentario sin contenido'),
@@ -151,7 +166,7 @@ async function commentRow(entry, fallbackRank, get, cache) {
     entry.review_id && el('small', { class: 'muted' }, 'Reseña #' + entry.review_id));
   return el('article', { class: 'leaderboard-entry leaderboard-comment-entry' },
     rankNode(entry, fallbackRank),
-    avatar(user),
+    game ? el('div', { class: 'leaderboard-review-cover' }, gameCover(game)) : avatar(user),
     copy,
     el('strong', { class: 'leaderboard-score' }, likes(entry.likes_count)));
 }

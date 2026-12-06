@@ -3,13 +3,26 @@ import { session } from '../domain/session.js';
 import { action, el, link, muted, panel, title } from '../ui/components.js';
 import { forgot, login, register, reset, verify } from '../ui/views/auth.js';
 import { home } from '../ui/views/games.js?v=7';
-import { gameDetail } from '../ui/views/game-detail.js?v=15';
+import { gameDetail } from '../ui/views/game-detail.js?v=17';
 import { popularReviews, recentReviews } from '../ui/views/review-feed.js?v=4';
-import { profile } from '../ui/views/profile.js?v=17';
+import { profile } from '../ui/views/profile.js?v=22';
 import { friends } from '../ui/views/friends.js?v=2';
-import { leaderboards } from '../ui/views/leaderboards.js?v=4';
+import { leaderboards } from '../ui/views/leaderboards.js?v=5';
 import { themeToggle } from '../ui/theme.js';
 import { settings } from '../ui/views/settings.js?v=2';
+import { notifications } from '../ui/views/notifications.js?v=2';
+import { gameCover } from '../ui/views/games.js?v=7';
+import { achievements } from '../ui/views/achievements.js?v=4';
+
+function notificationTarget(item) {
+  const metadata = item?.metadata || {};
+  const direct = metadata.path || metadata.url || metadata.href;
+  if (typeof direct === 'string') return direct.startsWith('#/') ? direct.slice(2) : direct.startsWith('/') ? direct.slice(1) : null;
+  const gameId = metadata.igdbId ?? metadata.igdb_id;
+  const reviewId = metadata.reviewId ?? metadata.review_id;
+  if (gameId && reviewId) return 'game?id=' + encodeURIComponent(gameId) + '&review=' + encodeURIComponent(reviewId);
+  return gameId ? 'game?id=' + encodeURIComponent(gameId) : null;
+}
 
 const routes = new Map([
   ['login', ['Iniciar sesión', login, false]],
@@ -24,7 +37,9 @@ const routes = new Map([
   ['profile', ['Mi perfil', profile, true]],
   ['settings', ['Configuración', settings, true]],
   ['friends', ['Amistades', friends, true]],
-  ['leaderboards', ['Marcadores', leaderboards, true]]
+  ['leaderboards', ['Marcadores', leaderboards, true]],
+  ['notifications', ['Notificaciones', notifications, true]],
+  ['achievements', ['Mis logros', achievements, true]]
 ]);
 
 export function startRouter(header, content) {
@@ -50,6 +65,65 @@ export function startRouter(header, content) {
       maxlength: 100
     }), el('button', { class: 'secondary', type: 'submit' }, 'Buscar'));
 
+    const notificationBadge = user && el('span', { class: 'notification-badge', hidden: '' }, '0');
+    const notificationPanel = user && el('div', { class: 'notification-menu-panel' }, muted('Abre la campanita para ver tus notificaciones.'));
+    const notificationMenu = user && el('details', { class: 'notification-menu', ontoggle: async event => {
+      if (!event.currentTarget.open || event.currentTarget.dataset.loaded) return;
+      event.currentTarget.dataset.loaded = 'true';
+      notificationPanel.replaceChildren(muted('Cargando notificaciones…'));
+      try {
+        const result = await api('notifications', { query: { page: 1, limit: 3, status: 'all' } });
+        const list = Array.isArray(result?.data) ? result.data : [];
+        const rows = await Promise.all(list.map(async item => {
+          const reviewId = item?.metadata?.reviewId ?? item?.metadata?.review_id;
+          let gameId = item?.metadata?.igdbId ?? item?.metadata?.igdb_id;
+          if (!gameId && reviewId) {
+            try {
+              const review = await api('reviews/' + encodeURIComponent(reviewId));
+              gameId = review?.data?.igdbId ?? review?.data?.igdb_id ?? review?.igdbId ?? review?.igdb_id;
+            } catch { /* preview remains usable without game context */ }
+          }
+          let game = null;
+          if (gameId) {
+            try { game = await api('games/' + encodeURIComponent(gameId)); } catch { /* preview remains usable without cover */ }
+          }
+          const enrichedItem = gameId ? { ...item, metadata: { ...item.metadata, igdbId: gameId } } : item;
+          const target = notificationTarget(enrichedItem);
+          const row = el('article', { class: 'notification-preview' + (!item.read_at ? ' unread' : '') },
+            game && target && link(gameCover(game), target, 'notification-preview-cover'),
+            el('div', { class: 'notification-preview-copy' },
+              el('strong', {}, item.title || 'Notificación'),
+              el('p', {}, item.body || '')),
+            target && link('Abrir', target, 'notification-preview-link'));
+          if (!item.read_at) row.append(action('✓', async () => {
+            try {
+              await api('notifications/' + encodeURIComponent(item.id) + '/read', { method: 'PUT' });
+              row.classList.remove('unread');
+              row.querySelector('button')?.remove();
+              const count = Math.max(0, Number(notificationBadge.textContent.replace('+', '')) - 1);
+              notificationBadge.textContent = String(count);
+              if (!count) notificationBadge.setAttribute('hidden', '');
+            } catch { /* the full panel remains available if this request fails */ }
+          }, 'notification-check'));
+          return row;
+        }));
+        notificationPanel.replaceChildren(
+          rows.length ? el('div', { class: 'notification-preview-list' }, rows) : muted('No tienes notificaciones.'),
+          link('Ver todas las notificaciones', 'notifications', 'menu-link notification-see-all'));
+      } catch {
+        notificationPanel.replaceChildren(muted('No se pudieron cargar las notificaciones.'), link('Abrir panel completo', 'notifications', 'menu-link notification-see-all'));
+      }
+    } },
+      el('summary', { class: 'notification-toggle', 'aria-label': 'Abrir notificaciones' }, el('span', { 'aria-hidden': 'true' }, '🔔'), notificationBadge),
+      notificationPanel);
+    if (user) api('notifications/unread-count').then(result => {
+      const count = Number(result?.unreadCount || 0);
+      if (!notificationBadge) return;
+      notificationBadge.textContent = count > 99 ? '99+' : String(count);
+      if (count) notificationBadge.removeAttribute('hidden');
+      else notificationBadge.setAttribute('hidden', '');
+    }).catch(() => {});
+
     const accountMenu = user && el('details', { class: 'account-menu' },
       el('summary', { class: 'account-menu-toggle', 'aria-label': 'Abrir menú de cuenta' }, '⋯'),
       el('div', { class: 'account-menu-panel' },
@@ -58,6 +132,7 @@ export function startRouter(header, content) {
         link('Configuración', 'settings', 'menu-link'),
         link('Amistades', 'friends', 'menu-link'),
         link('Marcadores', 'leaderboards', 'menu-link'),
+        link('Mis logros', 'achievements', 'menu-link'),
         themeToggle(),
         action('Cerrar sesión', () => {
           session.clear();
@@ -75,7 +150,7 @@ export function startRouter(header, content) {
         [['leaderboards', 'Marcadores'], ['popular', 'Popular'], ['recent', 'Reciente']].map(([path, label]) =>
           el('a', { href: '#/' + path, class: 'header-link', 'aria-current': key === path ? 'page' : undefined }, label))),
       search,
-      accountMenu));
+      el('div', { class: 'header-account-actions' }, notificationMenu, accountMenu)));
   }
 
   async function render() {
@@ -90,7 +165,7 @@ export function startRouter(header, content) {
     if (route && !route[2] && session.user) return go('home');
     navigation(key, query);
     document.title = route ? route[0] + ' | GameTracker' : 'Página desconocida | GameTracker';
-    content.className = route && !['home', 'game', 'profile', 'friends', 'leaderboards', 'popular', 'recent'].includes(key) ? 'auth-layout' : 'main-layout';
+    content.className = route && !['home', 'game', 'profile', 'friends', 'leaderboards', 'popular', 'recent', 'notifications', 'achievements'].includes(key) ? 'auth-layout' : 'main-layout';
     if (!route) {
       content.replaceChildren(title('Página desconocida'), link('Volver', session.user ? 'home' : 'login'));
       return;

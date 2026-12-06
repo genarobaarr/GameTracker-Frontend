@@ -58,9 +58,9 @@ async function loadFavoriteState(get, id) {
   }
 }
 
-async function loadReviews(get, id) {
+async function loadReviews(get, id, sort = 'likes') {
   try {
-    const result = data(await get('reviews/game/' + id, { page: 1, limit: 50 }));
+    const result = data(await get('reviews/game/' + id, { page: 1, limit: 50, sort }));
     return {
       reviews: Array.isArray(result?.reviews) ? result.reviews : [],
       summary: result?.summary || null,
@@ -186,14 +186,14 @@ export function reviewAuthor(review) {
     el('div', { class: 'game-review-author' }, avatar, content);
 }
 
-function reviewCard(review, request, gameId, go) {
+function reviewCard(review, request, gameId, go, highlighted = false) {
   const reviewAuthorId = review.auth_id || review.authId;
   const currentUserId = session.user?.authId || session.user?._id || session.user?.id;
   const owner = Boolean(reviewAuthorId && currentUserId && String(reviewAuthorId) === String(currentUserId));
   const ageMinutes = (Date.now() - Date.parse(review.created_at || review.createdAt)) / 60000;
   const withinWindow = Number.isFinite(ageMinutes) && ageMinutes <= 30;
   const message = el('p', { class: 'message error review-owner-message', role: 'status' });
-  const card = el('article', { class: 'game-review' },
+  const card = el('article', { class: 'game-review' + (highlighted ? ' highlighted-review' : ''), id: 'review-' + review.id },
     el('div', { class: 'game-review-heading' },
       reviewAuthor(review),
       el('div', { class: 'game-review-heading-actions' },
@@ -436,11 +436,11 @@ function reviewForm(id, request, go) {
   return form;
 }
 
-function reviewsSection(id, reviewState, request, go) {
+function reviewsSection(id, reviewState, request, go, highlightedReviewId, sort) {
   const myReview = reviewState.reviews.find(review => review.auth_id === session.user.authId);
   const reviews = reviewState.reviews.length ?
     el('div', { class: 'game-reviews' }, reviewState.reviews.map(review =>
-      reviewCard(review, request, id, go))) :
+      reviewCard(review, request, id, go, String(review.id) === String(highlightedReviewId)))) :
     muted('Todavía no hay reseñas para este juego.');
   const summary = reviewState.summary && el('p', { class: 'muted review-summary' },
     number.format(reviewState.summary.averageRating || 0) + '/5 · ' +
@@ -449,7 +449,16 @@ function reviewsSection(id, reviewState, request, go) {
   const composer = myReview ?
     el('p', { class: 'message success' }, 'Ya publicaste una reseña para este juego.') :
     reviewForm(id, request, go);
+  const sortControl = el('label', { class: 'detail-review-sort' }, 'Ordenar por', el('select', {
+    'aria-label': 'Ordenar reseÃ±as',
+    onchange: event => go('game?id=' + encodeURIComponent(id) + '&sort=' + event.currentTarget.value)
+  }, [
+    ['likes', 'Más populares'],
+    ['recent', 'Más recientes'],
+    ['oldest', 'Más antiguas']
+  ].map(([value, label]) => el('option', { value, selected: value === sort }, label))));
   return el('section', { class: 'panel detail-reviews' },
+    el('div', { class: 'detail-reviews-toolbar' }, sortControl),
     el('h2', {}, 'Reseñas'),
     reviewState.error && el('p', { class: 'message error' }, 'No se pudieron cargar las reseñas.'),
     summary,
@@ -459,6 +468,7 @@ function reviewsSection(id, reviewState, request, go) {
 
 export async function gameDetail({ get, request, query, go }) {
   const id = query.get('id');
+  const sort = ['likes', 'recent', 'oldest'].includes(query.get('sort')) ? query.get('sort') : 'likes';
   const origin = new URLSearchParams();
   const term = query.get('from');
   if (term) origin.set('q', term);
@@ -469,7 +479,7 @@ export async function gameDetail({ get, request, query, go }) {
   const game = await get('games/' + id);
   const [favoriteResult, reviewsResult, similarResult] = await Promise.all([
     loadFavoriteState(get, id),
-    loadReviews(get, id),
+    loadReviews(get, id, sort),
     loadSimilarGames(get, game, id)
   ]);
   reviewsResult.reviews = await loadReviewAuthors(get, reviewsResult.reviews);
@@ -501,5 +511,5 @@ export async function gameDetail({ get, request, query, go }) {
     el('div', { class: 'detail-similar' },
       shelf('Juegos similares', similarResult.games, term),
       similarResult.partialFailure && muted('No se pudieron consultar todos los géneros. Se muestran los resultados disponibles.')),
-    reviewsSection(id, reviewsResult, request, go));
+    reviewsSection(id, reviewsResult, request, go, query.get('review'), sort));
 }

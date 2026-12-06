@@ -1,9 +1,10 @@
 import { data, segment } from '../../domain/api.js?v=8';
 import { session } from '../../domain/session.js';
 import { el, link, muted, title, action } from '../components.js';
-import { gameCover } from './games.js';
+import { gameCover, shelf } from './games.js?v=5';
 import { loadProtectedImage, profileImagePath } from '../profile-image.js';
 import { reportMenu } from '../report.js';
+import { achievementCard, loadAchievements } from './achievements.js?v=4';
 
 const date = new Intl.DateTimeFormat('es-MX', { dateStyle: 'long', timeZone: 'UTC' });
 
@@ -116,6 +117,7 @@ function reviewCard(review, request) {
       el('strong', {}, review.title || 'Reseña'),
       el('div', { class: 'game-review-heading-actions' },
         review.rating != null && el('span', { class: 'rating' }, Math.round(review.rating) + '/5'),
+        el('span', { class: 'muted' }, (review.likes_count ?? review.likesCount ?? 0) + ' likes'),
         !owner && reportMenu('REVIEW', review.id, request))),
     review.content && el('p', {}, review.content),
     formatDate(review.created_at || review.createdAt) &&
@@ -147,26 +149,40 @@ async function loadFavorites(get, result, isOwnProfile) {
   }
 }
 
-async function loadReviews(get, result) {
+async function loadReviews(get, result, sort = 'likes') {
   const fallback = Array.isArray(result.reviews) ? result.reviews : [];
   if (!result.authId) return fallback;
 
   try {
     const response = data(await get('reviews/user/' + encodeURIComponent(result.authId), {
       page: 1,
-      limit: 50
+      limit: 50,
+      sort
     }));
     const reviews = Array.isArray(response?.reviews) ? response.reviews : fallback;
-    return Promise.all(reviews.map(async review => {
-      if (review.game?.cover || review.game?.name) return review;
-      const igdbId = review.igdb_id || review.igdbId;
-      if (!igdbId) return review;
+    const enriched = await Promise.all(reviews.map(async review => {
+      let enrichedReview = review;
+      if (enrichedReview.likes_count == null && enrichedReview.likesCount == null && review.id) {
+        try {
+          const likesResult = data(await get('reviews/' + encodeURIComponent(review.id) + '/likes'));
+          enrichedReview = { ...enrichedReview, likes_count: likesResult?.likesCount ?? likesResult?.likes_count ?? 0 };
+        } catch { enrichedReview = { ...enrichedReview, likes_count: 0 }; }
+      }
+      if (enrichedReview.game?.cover || enrichedReview.game?.name) return enrichedReview;
+      const igdbId = enrichedReview.igdb_id || enrichedReview.igdbId;
+      if (!igdbId) return enrichedReview;
       try {
-        return { ...review, game: await get('games/' + encodeURIComponent(igdbId)) };
+        return { ...enrichedReview, game: await get('games/' + encodeURIComponent(igdbId)) };
       } catch {
-        return review;
+        return enrichedReview;
       }
     }));
+    return enriched.sort((left, right) => {
+      if (sort === 'likes') return (right.likes_count ?? right.likesCount ?? 0) - (left.likes_count ?? left.likesCount ?? 0);
+      const leftDate = Date.parse(left.created_at || left.createdAt) || 0;
+      const rightDate = Date.parse(right.created_at || right.createdAt) || 0;
+      return sort === 'oldest' ? leftDate - rightDate : rightDate - leftDate;
+    });
   } catch {
     return fallback;
   }
@@ -174,13 +190,18 @@ async function loadReviews(get, result) {
 
 export async function profile({ get, request, query, go }) {
   const requestedUsername = query.get('username')?.trim();
+  const reviewSort = ['likes', 'recent', 'oldest'].includes(query.get('sort')) ? query.get('sort') : 'likes';
   const username = requestedUsername || session.user.username;
   const isOwnProfile = username.toLowerCase() === session.user.username.toLowerCase();
   const result = data(await get('auth/users/' + segment(username)));
   const friends = Array.isArray(result.friends) ? result.friends : [];
   const library = await loadFavorites(get, result, isOwnProfile);
-  const reviews = await loadReviews(get, result);
+  const reviews = await loadReviews(get, result, reviewSort);
   const favoriteGames = await loadFavoriteGames(get, library);
+  let achievementSummary = null;
+  if (result.authId) {
+    try { achievementSummary = await loadAchievements(get, result.authId); } catch { achievementSummary = null; }
+  }
   let friendsSummary = null;
   let reviewSummary = null;
   if (result.authId) {
@@ -214,16 +235,44 @@ export async function profile({ get, request, query, go }) {
   const likesCount = reviewSummary?.totalLikesReceived ?? result.reviewsSummary?.totalLikesReceived ?? 0;
   const user = { ...session.user, ...result };
   const profileImage = await loadProfileImage(user);
+  const unlockedAchievements = achievementSummary?.achievements?.filter(item => item.unlocked) || [];
+  const achievementAside = achievementSummary && el('aside', { class: 'profile-achievement-aside panel' },
+    el('h2', {}, 'Logros desbloqueados'),
+    unlockedAchievements.length ? el('div', { class: 'profile-achievements' }, unlockedAchievements.slice(0, 3).map(achievementCard)) :
+      muted('Todavía no hay logros desbloqueados.'),
+    link(isOwnProfile ? 'Ver todos mis logros' : 'Ver todos sus logros',
+      isOwnProfile ? 'achievements' : 'achievements?user=' + encodeURIComponent(result.authId) + '&name=' + encodeURIComponent(user.name || user.username || username), 'profile-side-link'));
+  const favoritesPath = 'profile' + (!isOwnProfile ? '?username=' + segment(username) : '');
+  const favoritesSection = query.get('favorites') === 'all' ?
+    section('Favoritos', favoriteGames.length ?
+      el('div', { class: 'profile-games' }, favoriteGames.map(favoriteCard)) :
+      muted('Todavía no tienes juegos favoritos.')) :
+    el('section', { class: 'profile-section' },
+      shelf('Favoritos', favoriteGames.slice(0, 20)),
+      link('Ver todos los favoritos', favoritesPath + (favoritesPath.includes('?') ? '&' : '?') + 'favorites=all', 'profile-side-link'));
+  const reviewSortControl = el('label', { class: 'profile-review-sort' }, 'Ordenar reseñas', el('select', {
+    'aria-label': 'Ordenar reseñas del perfil',
+    onchange: event => {
+      const params = new URLSearchParams();
+      if (!isOwnProfile) params.set('username', username);
+      params.set('sort', event.currentTarget.value);
+      go('profile?' + params);
+    }
+  }, [
+    ['likes', 'Más populares'],
+    ['recent', 'Más recientes'],
+    ['oldest', 'Más antiguas']
+  ].map(([value, label]) => el('option', { value, selected: value === reviewSort }, label))));
 
   return el('article', { class: 'profile-page' },
     link(isOwnProfile ? 'Volver al catálogo' : 'Volver a la búsqueda',
       isOwnProfile ? 'home' : 'home?q=' + segment(username)),
-    el('section', { class: 'profile-header panel' },
+    el('div', { class: 'profile-overview' },
+      el('section', { class: 'profile-header panel' },
       profileAvatar(user, 'profile-avatar', profileImage),
       el('div', { class: 'profile-identity' },
         title(user.name || (isOwnProfile ? 'Mi perfil' : 'Perfil de usuario')),
         el('p', { class: 'muted' }, '@' + user.username),
-        el('p', { class: 'profile-bio' }, 'Perfil de jugador en GameTracker'),
         formatDate(user.createdAt) && el('small', { class: 'muted' }, 'Miembro desde ' + formatDate(user.createdAt))),
       !isOwnProfile && (statusError ? muted('No se pudo consultar el estado de la amistad.') :
         friendshipActions(user, statusResult, request, go, username)),
@@ -233,9 +282,9 @@ export async function profile({ get, request, query, go }) {
         stat('Favoritos', favoritesCount),
         stat('Reseñas', reviewsCount),
         stat('Me gusta', likesCount))),
-    section('Favoritos', favoriteGames.length ?
-      el('div', { class: 'profile-games' }, favoriteGames.map(favoriteCard)) :
-      muted('Todavía no tienes juegos favoritos.')),
+      achievementAside),
+    favoritesSection,
+    el('div', { class: 'profile-review-filter' }, reviewSortControl),
     section('Reseñas', reviews.length ?
       el('div', { class: 'profile-reviews' }, reviews.map(review => reviewCard(review, request))) :
       muted('Todavía no has publicado reseñas.')));

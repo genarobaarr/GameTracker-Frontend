@@ -191,6 +191,297 @@ main:focus {
   position: relative;
 }
 
+.header-account-actions {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+}
+
+.notification-menu {
+  position: relative;
+}
+
+.notification-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .2rem;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  color: var(--text);
+  cursor: pointer;
+  list-style: none;
+  font-size: 1.15rem;
+}
+
+.notification-toggle::-webkit-details-marker {
+  display: none;
+}
+
+.notification-toggle:hover {
+  background: var(--field);
+}
+
+.notification-menu-panel {
+  position: absolute;
+  top: calc(100% + .5rem);
+  right: 0;
+  z-index: 4;
+  width: min(23rem, calc(100vw - 2rem));
+  padding: .5rem;
+  background: var(--surface);
+  border: 1px solid var(--separator);
+  border-radius: .6rem;
+  box-shadow: 0 .7rem 2rem rgb(0 0 0 / .28);
+}
+
+.notification-preview-list {
+  display: grid;
+  gap: .35rem;
+  margin-bottom: .4rem;
+}
+
+.notification-preview {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  padding: .55rem;
+  border-radius: .4rem;
+  background: var(--field);
+}
+
+.notification-preview-cover {
+  display: block;
+  flex: 0 0 2.7rem;
+}
+
+.notification-preview-cover .cover {
+  width: 2.7rem;
+  font-size: .8rem;
+}
+
+.notification-preview-link {
+  flex: 0 0 auto;
+  font-size: .8rem;
+}
+
+.notification-preview.unread {
+  border-left: .2rem solid var(--accent);
+}
+
+.notification-preview-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.notification-preview-copy strong,
+.notification-preview-copy p {
+  display: block;
+  overflow: hidden;
+  margin: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notification-preview-copy p {
+  margin-top: .2rem;
+  color: var(--muted);
+  font-size: .85rem;
+}
+
+.notification-check {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 1.9rem;
+  min-height: 1.9rem;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 1.05rem;
+}
+
+.notification-see-all {
+  display: block;
+  padding: .55rem .65rem;
+  text-align: center;
+  color: var(--text);
+  text-decoration: none;
+  border-radius: .4rem;
+}
+
+.notification-see-all:hover {
+  background: var(--field);
+}
+
+.notification-menu-panel .menu-link {
+  display: block;
+  padding: .55rem .65rem;
+  color: var(--text);
+  text-decoration: none;
+  border-radius: .4rem;
+}
+
+.notification-menu-panel .menu-link:hover {
+  background: var(--field);
+}
+
+.notification-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.15rem;
+  height: 1.15rem;
+  padding: 0 .2rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: white;
+  font-size: .65rem;
+  font-weight: 700;
+}
+
+.notifications-page {
+  max-width: 54rem;
+  margin: 0 auto;
+}
+
+.notifications-toolbar,
+.notification-filters,
+.notification-actions,
+.notification-card-heading {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+}
+
+.notifications-toolbar {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin: 1rem 0;
+}
+
+.notifications-toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+.notification-filters,
+.notification-actions {
+  flex-wrap: wrap;
+}
+
+.notification-filter {
+  padding: .5rem .75rem;
+  border-radius: .4rem;
+  text-decoration: none;
+  color: var(--text);
+  background: var(--field);
+}
+
+.notification-filter.active {
+  background: var(--accent);
+  color: white;
+}
+
+.notification-list {
+  display: grid;
+  gap: .75rem;
+}
+
+.notification-card {
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: .65rem;
+  background: var(--surface);
+}
+
+.notification-card.unread {
+  border-left: .3rem solid var(--accent);
+}
+
+.notification-card h2,
+.notification-card p {
+  margin: .45rem 0;
+}
+
+.notification-card-heading {
+  justify-content: space-between;
+  font-size: .85rem;
+}
+
+.notification-feedback {
+  margin: .5rem 0 0;
+}
+
+.achievements-page {
+  max-width: 62rem;
+  margin: 0 auto;
+}
+
+.achievements-grid,
+.profile-achievements {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: .75rem;
+}
+
+.achievement-card {
+  display: flex;
+  align-items: flex-start;
+  gap: .75rem;
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: .65rem;
+  background: var(--surface);
+}
+
+.achievement-card.locked {
+  opacity: .68;
+}
+
+.achievement-card.unlocked {
+  border-color: var(--accent);
+}
+
+.achievement-icon {
+  display: grid;
+  flex: 0 0 2.25rem;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  background: var(--field);
+  color: var(--accent);
+  font-size: 1.2rem;
+}
+
+.achievement-copy {
+  min-width: 0;
+}
+
+.achievement-copy h3,
+.achievement-copy p {
+  margin: 0 0 .35rem;
+}
+
+.notification-game-cover {
+  display: block;
+  width: 4rem;
+  margin-bottom: .65rem;
+  text-decoration: none;
+}
+
+.notification-game-cover .cover {
+  width: 4rem;
+}
+
+.game-review.highlighted-review {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 .2rem color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
 .account-menu-toggle {
   display: grid;
   place-items: center;
@@ -578,6 +869,12 @@ footer {
   border-radius: .55rem;
 }
 
+.leaderboard-review-cover .cover {
+  width: 2.7rem;
+  min-height: 4rem;
+  font-size: .8rem;
+}
+
 .leaderboard-entry-link:hover .leaderboard-entry,
 .leaderboard-entry-link:focus-visible .leaderboard-entry {
   border-color: var(--link);
@@ -871,6 +1168,42 @@ footer {
   justify-self: start;
 }
 
+.profile-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(15rem, 20rem);
+  align-items: start;
+  gap: 1rem;
+}
+
+.profile-achievement-aside {
+  display: grid;
+  gap: .75rem;
+}
+
+.profile-achievement-aside h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.profile-achievement-aside .profile-achievements {
+  grid-template-columns: 1fr;
+}
+
+.profile-side-link {
+  display: inline-block;
+  justify-self: start;
+  padding: .55rem .75rem;
+  border-radius: .4rem;
+  background: var(--field);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.profile-side-link:hover {
+  background: var(--accent);
+  color: white;
+}
+
 .profile-header {
   display: grid;
   grid-template-columns: 7rem minmax(0, 1fr);
@@ -1072,6 +1405,10 @@ footer {
   gap: .85rem;
 }
 
+.profile-section > .shelf {
+  margin-top: 0;
+}
+
 .profile-game-card {
   min-width: 0;
   color: inherit;
@@ -1093,6 +1430,20 @@ footer {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
   gap: .75rem;
+}
+
+.profile-review-filter {
+  display: flex;
+  justify-content: end;
+  padding-top: 1rem;
+}
+
+.profile-review-sort {
+  display: grid;
+  gap: .3rem;
+  min-width: 13rem;
+  color: var(--muted);
+  font-size: .85rem;
 }
 
 .profile-photo-form,
@@ -1234,6 +1585,22 @@ footer {
   display: grid;
   gap: .9rem;
   margin-top: 1rem;
+}
+
+.detail-reviews-toolbar {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.detail-review-sort {
+  display: grid;
+  gap: .3rem;
+  min-width: 12rem;
+  color: var(--muted);
+  font-size: .85rem;
 }
 
 .detail-reviews h2,
@@ -1538,6 +1905,14 @@ footer {
     grid-template-columns: 1fr;
     justify-items: center;
     text-align: center;
+  }
+
+  .profile-overview {
+    grid-template-columns: 1fr;
+  }
+
+  .profile-achievement-aside {
+    width: 100%;
   }
 
   .profile-stats {
