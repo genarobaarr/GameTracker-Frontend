@@ -9,7 +9,7 @@ import { profile } from '../ui/views/profile.js?v=13';
 import { friends } from '../ui/views/friends.js?v=2';
 import { leaderboards } from '../ui/views/leaderboards.js?v=4';
 import { themeToggle } from '../ui/theme.js';
-import { settings } from '../ui/views/settings.js';
+import { settings } from '../ui/views/settings.js?v=2';
 
 const routes = new Map([
   ['login', ['Iniciar sesión', login, false]],

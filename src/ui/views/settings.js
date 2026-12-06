@@ -41,6 +41,15 @@ function photoForm(request, go) {
 }
 
 export async function settings({ request, go }) {
+  const usernameForm = form('Actualizar username', async ({ username }) => {
+    const result = await request('auth/username', { method: 'PUT', body: { username } });
+    if (result.user) session.user = result.user;
+    go('settings?updated=' + Date.now());
+    return 'Username actualizado correctamente.';
+  }, field('Nombre de usuario', 'username', {
+    value: session.user.username,
+    autocomplete: 'username', minlength: 3, maxlength: 25, required: true
+  }));
   const verification = session.user.emailVerified
     ? muted('Tu correo ya está verificado.')
     : el('div', {}, muted('Ingresa el código enviado a ' + session.user.email + '.'),
@@ -53,6 +62,7 @@ export async function settings({ request, go }) {
   }, password('Contraseña actual', 'currentPassword'), password('Nueva contraseña', 'newPassword', 'new-password'), password('Confirmar contraseña', 'confirmation', 'new-password'));
   return el('article', { class: 'settings-page' }, link('Volver al catálogo', 'home'), panel(title('Configuración'),
     await accountHeader(),
+    el('section', { class: 'profile-section' }, el('h2', {}, 'Nombre de usuario'), usernameForm),
     el('section', { class: 'profile-section' }, el('h2', {}, 'Fotografía de perfil'), photoForm(request, go)),
     el('section', { class: 'profile-section' }, el('h2', {}, 'Verificar correo electrónico'), verification),
     el('section', { class: 'profile-section' }, el('h2', {}, 'Cambiar contraseña de acceso'), passwordChange)));
