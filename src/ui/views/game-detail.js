@@ -3,6 +3,7 @@ import { session } from '../../domain/session.js';
 import { action, el, link, muted, title } from '../components.js';
 import { gameCover, shelf } from './games.js?v=5';
 import { loadProtectedImage, profileImagePath } from '../profile-image.js';
+import { reportMenu } from '../report.js';
 
 const date = new Intl.DateTimeFormat('es-MX', { dateStyle: 'long', timeZone: 'UTC' });
 const number = new Intl.NumberFormat('es-MX');
@@ -186,7 +187,9 @@ export function reviewAuthor(review) {
 }
 
 function reviewCard(review, request, gameId, go) {
-  const owner = review.auth_id === session.user.authId || review.authId === session.user.authId;
+  const reviewAuthorId = review.auth_id || review.authId;
+  const currentUserId = session.user?.authId || session.user?._id || session.user?.id;
+  const owner = Boolean(reviewAuthorId && currentUserId && String(reviewAuthorId) === String(currentUserId));
   const ageMinutes = (Date.now() - Date.parse(review.created_at || review.createdAt)) / 60000;
   const withinWindow = Number.isFinite(ageMinutes) && ageMinutes <= 30;
   const message = el('p', { class: 'message error review-owner-message', role: 'status' });
@@ -206,7 +209,8 @@ function reviewCard(review, request, gameId, go) {
               try { await request('reviews/' + encodeURIComponent(review.id), { method: 'DELETE' }); go('game?id=' + encodeURIComponent(gameId)); }
               catch (error) { message.textContent = error.message; button.disabled = false; }
             }, 'secondary')
-          ])))),
+          ])),
+        !owner && reportMenu('REVIEW', review.id, request))),
     review.title && el('strong', { class: 'game-review-title' }, review.title),
     el('p', {}, review.content),
     review.reviewImage && el('img', {
@@ -317,6 +321,9 @@ function commentCard(comment, request) {
     el('small', { class: 'muted' }, formatDate(comment.created_at || comment.createdAt) || 'Fecha no disponible'),
     commentLikeControls(comment, request),
     remove && el('div', { class: 'comment-actions' }, remove),
+    !(comment.auth_id && (session.user?.authId || session.user?._id || session.user?.id) &&
+      String(comment.auth_id) === String(session.user.authId || session.user._id || session.user.id)) &&
+      reportMenu('COMMENT', comment.id, request),
     el('p', { class: 'message error comment-message', role: 'status' }));
   return card;
 }

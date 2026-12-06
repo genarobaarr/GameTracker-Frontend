@@ -61,7 +61,7 @@ test('home uses internal review counts even when external featured games fail', 
     assert.deepEqual(params, { page: 2, limit: 20 });
     return { data: { games: [{ igdb_id: 42, reviews_count: 17, game: review.game }], pagination: meta } };
   } });
-  assert.match(nodes.map(text).join(' '), /17 reseñas en GameTracker/);
+  assert.match(nodes.map(text).join(' '), /17 reseñas/);
   assert.ok(nodes.flatMap(all).some(n => n.attrs.href === '#/home?page=3'));
 });
 

@@ -3,7 +3,9 @@ import { data, segment } from '../../domain/api.js?v=8';
 import { el, link, muted, title } from '../components.js';
 import { pageNumber, pagination } from '../pagination.js';
 import { gameCover } from './games.js?v=5';
-import { reviewAuthor, reviewLikeControls } from './game-detail.js?v=10';
+import { reviewAuthor, reviewLikeControls } from './game-detail.js?v=15';
+import { session } from '../../domain/session.js';
+import { reportMenu } from '../report.js';
 
 function reviewImage(review) {
   if (!review.image_url) return null;
@@ -31,7 +33,11 @@ async function feed({ get, query, request }, popular) {
     return el('article', { class: 'game-review' },
       link([gameCover(game), el('h2', {}, game.name)], 'game?id=' + segment(review.igdb_id), 'feed-game'),
       el('div', { class: 'game-review-heading' }, reviewAuthor({ ...review, author }),
-        el('span', { class: 'rating' }, review.rating + '/5')),
+        el('div', { class: 'game-review-heading-actions' },
+          el('span', { class: 'rating' }, review.rating + '/5'),
+          !(review.auth_id && (session.user?.authId || session.user?._id || session.user?.id) &&
+            String(review.auth_id) === String(session.user.authId || session.user._id || session.user.id)) &&
+            reportMenu('REVIEW', review.id, request))),
       review.title && el('h3', {}, review.title),
       el('p', { class: 'feed-content' }, review.content),
       reviewImage(review),

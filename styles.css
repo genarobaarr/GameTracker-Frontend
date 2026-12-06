@@ -1299,6 +1299,40 @@ footer {
   box-shadow: 0 .5rem 1.5rem rgb(0 0 0 / .25);
 }
 
+.report-menu {
+  position: relative;
+  margin-left: auto;
+}
+
+.report-menu summary {
+  cursor: pointer;
+  padding: .2rem .4rem;
+  color: var(--muted);
+  list-style: none;
+}
+
+.report-menu summary::-webkit-details-marker {
+  display: none;
+}
+
+.report-menu-panel {
+  position: absolute;
+  z-index: 3;
+  top: 100%;
+  right: 0;
+  width: min(22rem, 85vw);
+  padding: .7rem;
+  background: var(--surface);
+  border: 1px solid var(--separator);
+  border-radius: .45rem;
+  box-shadow: 0 .5rem 1.5rem rgb(0 0 0 / .25);
+}
+
+.report-form {
+  display: grid;
+  gap: .6rem;
+}
+
 .review-owner-message {
   margin: .5rem 0 0;
 }

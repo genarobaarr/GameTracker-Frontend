@@ -3,6 +3,7 @@ import { session } from '../../domain/session.js';
 import { el, link, muted, title, action } from '../components.js';
 import { gameCover } from './games.js';
 import { loadProtectedImage, profileImagePath } from '../profile-image.js';
+import { reportMenu } from '../report.js';
 
 const date = new Intl.DateTimeFormat('es-MX', { dateStyle: 'long', timeZone: 'UTC' });
 
@@ -100,8 +101,11 @@ function favoriteCard(game) {
     'game?id=' + encodeURIComponent(game.igdbId), 'profile-game-card');
 }
 
-function reviewCard(review) {
+function reviewCard(review, request) {
   const gameId = review.igdb_id || review.igdbId;
+  const reviewAuthorId = review.auth_id || review.authId;
+  const currentUserId = session.user?.authId || session.user?._id || session.user?.id;
+  const owner = Boolean(reviewAuthorId && currentUserId && String(reviewAuthorId) === String(currentUserId));
   const game = review.game && { ...review.game, igdbId: review.game.igdbId || gameId };
   const gamePath = 'game?id=' + encodeURIComponent(gameId);
   return el('article', { class: 'profile-review' },
@@ -110,7 +114,9 @@ function reviewCard(review) {
       link('Ver', gamePath, 'profile-review-game-button')),
     el('div', { class: 'profile-review-heading' },
       el('strong', {}, review.title || 'Reseña'),
-      review.rating != null && el('span', { class: 'rating' }, Math.round(review.rating) + '/5')),
+      el('div', { class: 'game-review-heading-actions' },
+        review.rating != null && el('span', { class: 'rating' }, Math.round(review.rating) + '/5'),
+        !owner && reportMenu('REVIEW', review.id, request))),
     review.content && el('p', {}, review.content),
     formatDate(review.created_at || review.createdAt) &&
       el('small', { class: 'muted' }, formatDate(review.created_at || review.createdAt)));
@@ -221,6 +227,7 @@ export async function profile({ get, request, query, go }) {
         formatDate(user.createdAt) && el('small', { class: 'muted' }, 'Miembro desde ' + formatDate(user.createdAt))),
       !isOwnProfile && (statusError ? muted('No se pudo consultar el estado de la amistad.') :
         friendshipActions(user, statusResult, request, go, username)),
+      !isOwnProfile && reportMenu('USER', result.authId, request),
       el('div', { class: 'profile-stats' },
         stat('Amistades', friendsCount),
         stat('Favoritos', favoritesCount),
@@ -230,6 +237,6 @@ export async function profile({ get, request, query, go }) {
       el('div', { class: 'profile-games' }, favoriteGames.map(favoriteCard)) :
       muted('Todavía no tienes juegos favoritos.')),
     section('Reseñas', reviews.length ?
-      el('div', { class: 'profile-reviews' }, reviews.map(reviewCard)) :
+      el('div', { class: 'profile-reviews' }, reviews.map(review => reviewCard(review, request))) :
       muted('Todavía no has publicado reseñas.')));
 }
