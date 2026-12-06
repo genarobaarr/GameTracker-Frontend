@@ -1,7 +1,7 @@
 import { data, items, segment } from '../../domain/api.js?v=8';
 import { session } from '../../domain/session.js';
 import { action, el, link, muted, title } from '../components.js';
-import { gameCover, shelf } from './games.js?v=4';
+import { gameCover, shelf } from './games.js?v=5';
 import { loadProtectedImage, profileImagePath } from '../profile-image.js';
 
 const date = new Intl.DateTimeFormat('es-MX', { dateStyle: 'long', timeZone: 'UTC' });
@@ -167,7 +167,7 @@ function initials(user) {
   return value.split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase();
 }
 
-function reviewAuthor(review) {
+export function reviewAuthor(review) {
   const author = review.author || {};
   const avatar = el('div', { class: 'game-review-avatar', 'aria-hidden': 'true' }, initials(author));
   if (review.authorImage) {
@@ -203,7 +203,7 @@ function reviewCard(review, request, gameId, go) {
     commentsSection(review, gameId, request, go));
 }
 
-function reviewLikeControls(review, request) {
+export function reviewLikeControls(review, request) {
   let liked = Boolean(review.liked_by_me ?? review.likedByMe);
   let likes = Number(review.likes_count ?? review.likesCount ?? 0);
   const count = el('span', { class: 'review-like-count' }, likes + ' me gusta');

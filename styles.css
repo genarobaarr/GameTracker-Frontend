@@ -397,6 +397,30 @@ footer {
   text-decoration: none;
 }
 
+.discovery-nav, .pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+}
+
+.discovery-nav .header-link[aria-current="page"] {
+  color: var(--link);
+  text-decoration: underline;
+  text-underline-offset: .25em;
+}
+
+.pagination { margin: 1.5rem 0; }
+.review-feed { max-width: 60rem; margin-inline: auto; }
+.feed-game { display: flex; align-items: center; gap: 1rem; color: inherit; }
+.feed-game .cover { width: 4rem; flex: 0 0 4rem; }
+.feed-game h2 { font-size: 1.2rem; }
+.feed-content { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+@media (max-width: 600px) {
+  .discovery-nav { order: 2; width: 100%; justify-content: space-around; }
+}
+
 .header-link:hover {
   color: var(--link);
   text-decoration: underline;

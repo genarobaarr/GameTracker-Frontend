@@ -2,8 +2,9 @@ import { api, segment } from '../domain/api.js?v=8';
 import { session } from '../domain/session.js';
 import { action, el, link, muted, panel, title } from '../ui/components.js';
 import { forgot, login, register, reset, verify } from '../ui/views/auth.js';
-import { home } from '../ui/views/games.js?v=4';
-import { gameDetail } from '../ui/views/game-detail.js?v=8';
+import { home } from '../ui/views/games.js?v=5';
+import { gameDetail } from '../ui/views/game-detail.js?v=9';
+import { popularReviews, recentReviews } from '../ui/views/review-feed.js';
 import { profile } from '../ui/views/profile.js?v=11';
 import { friends } from '../ui/views/friends.js';
 import { leaderboards } from '../ui/views/leaderboards.js?v=3';
@@ -16,6 +17,8 @@ const routes = new Map([
   ['reset', ['Restablecer contraseña', reset, false]],
   ['verify', ['Verificar correo', verify, true]],
   ['home', ['Inicio', home, true]],
+  ['popular', ['Popular', popularReviews, true]],
+  ['recent', ['Reciente', recentReviews, true]],
   ['game', ['Detalle del juego', gameDetail, true]],
   ['profile', ['Mi perfil', profile, true]],
   ['friends', ['Amistades', friends, true]],
@@ -65,7 +68,9 @@ export function startRouter(header, content) {
     }), user ? 'home' : 'login', 'brand');
     header.replaceChildren(el('div', { class: 'topbar' },
       brand,
-      user && link('Marcadores', 'leaderboards', 'header-link'),
+      user && el('nav', { class: 'discovery-nav', 'aria-label': 'Explorar GameTracker' },
+        [['leaderboards', 'Marcadores'], ['popular', 'Popular'], ['recent', 'Reciente']].map(([path, label]) =>
+          el('a', { href: '#/' + path, class: 'header-link', 'aria-current': key === path ? 'page' : undefined }, label))),
       search,
       accountMenu));
   }
@@ -82,7 +87,7 @@ export function startRouter(header, content) {
     if (route && !route[2] && session.user) return go('home');
     navigation(key, query);
     document.title = route ? route[0] + ' | GameTracker' : 'Página desconocida | GameTracker';
-    content.className = route && !['home', 'game', 'profile', 'friends', 'leaderboards'].includes(key) ? 'auth-layout' : 'main-layout';
+    content.className = route && !['home', 'game', 'profile', 'friends', 'leaderboards', 'popular', 'recent'].includes(key) ? 'auth-layout' : 'main-layout';
     if (!route) {
       content.replaceChildren(title('Página desconocida'), link('Volver', session.user ? 'home' : 'login'));
       return;

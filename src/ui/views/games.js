@@ -2,6 +2,7 @@ import { data, items, segment } from '../../domain/api.js?v=8';
 import { session } from '../../domain/session.js';
 import { action, el, link, muted } from '../components.js';
 import { loadProtectedImage, profileImagePath } from '../profile-image.js';
+import { pageNumber, pagination } from '../pagination.js';
 
 export function gameCover(game) {
   const url = game.cover?.url;
@@ -16,6 +17,7 @@ function card(game, term) {
   const rating = game.totalRating ?? game.rating;
   return link([gameCover(game),
     el('h3', {}, game.name || 'Juego ' + game.igdbId),
+    game.reviewsCount != null && el('span', { class: 'muted' }, game.reviewsCount + ' reseñas en GameTracker'),
     rating != null && el('span', { class: 'rating', 'aria-label': Math.round(rating) + ' de 100' }, Math.round(rating) + '/100')], 'game?' + params, 'game-card');
 }
 
@@ -75,11 +77,21 @@ export async function home({ get, query }) {
       userResults('Usuarios para «' + q + '»', users),
       shelf('Juegos para «' + q + '»', games, q)];
   }
-  const popular = items(await get('games/popular', { limit: 24 }));
+  const [community, featured] = await Promise.allSettled([
+    get('reviews/games/popular', { page: pageNumber(query), limit: 20 }),
+    get('games/popular', { limit: 24 })
+  ]);
+  if (community.status === 'rejected') throw community.reason;
+  const communityData = data(community.value);
+  const communityGames = communityData.games.map(entry => ({
+    ...entry.game, igdbId: entry.igdb_id, reviewsCount: entry.reviews_count
+  }));
+  const popular = featured.status === 'fulfilled' ? items(featured.value) : Object.assign([], { searchFailed: true });
   const rated = popular.filter(game => (game.totalRating ?? game.rating) != null)
     .sort((a, b) => (b.totalRating ?? b.rating) - (a.totalRating ?? a.rating));
   const recent = popular.filter(game => game.firstReleaseDate && new Date(game.firstReleaseDate) <= new Date())
     .sort((a, b) => new Date(b.firstReleaseDate) - new Date(a.firstReleaseDate));
-  return [heading, shelf('Juegos destacados', popular), shelf('Mejor puntuados entre los destacados', rated),
+  return [heading, shelf('Más populares en GameTracker', communityGames), pagination(communityData.pagination, 'home'),
+    shelf('Juegos destacados', popular), shelf('Mejor puntuados entre los destacados', rated),
     shelf('Lanzamientos recientes entre los destacados', recent)];
 }
