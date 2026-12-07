@@ -1,4 +1,4 @@
-import { action, el, muted } from './components.js';
+import { action, confirmDialog, el, muted } from './components.js?v=3';
 
 export const reasons = [
   ['SPAM', 'Spam'],
@@ -20,6 +20,7 @@ export function reportMenu(targetType, targetId, request) {
     event.preventDefault();
     const submittedForm = event.currentTarget;
     const values = new FormData(submittedForm);
+    if (!await confirmDialog(targetType === 'USER' ? '¿Seguro que quieres reportar este perfil?' : '¿Seguro que quieres reportar este contenido?')) return;
     button.disabled = true;
     try {
       await request('moderation/reports', { method: 'POST', body: {

@@ -2,7 +2,7 @@ import { reasons } from '../report.js?v=3';
 import { accountActions, chooseAction, suspensionField } from './account-actions.js?v=3';
 import { loadProtectedImage, profileImagePath, releaseObjectUrl } from '../profile-image.js';
 import { statsDashboard } from './admin-stats.js?v=5';
-import { el, field, form, link, muted, panel, title } from '../components.js';
+import { confirmDialog, el, field, form, link, muted, panel, title } from '../components.js?v=3';
 
 const labels = {
   DISMISS_REPORT: 'Descartar reporte', SUSPEND_USER: 'Suspender usuario', BAN_USER: 'Banear usuario',
@@ -21,6 +21,33 @@ const states = { PENDING: 'Pendiente de revisión', ACTION_TAKEN: 'Con medidas a
 function reportDate(value) {
   const date = new Date(value);
   return value && !Number.isNaN(date.getTime()) ? date.toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' }) : null;
+}
+
+function initials(user) {
+  return (user?.name?.trim() || user?.username?.trim() || '?').split(/\s+/).slice(0, 2)
+    .map(part => part[0]).join('').toUpperCase();
+}
+
+async function loadAdminUser(get, id, fallback = {}) {
+  if (!id) return fallback;
+  try {
+    return (await get('auth/users/admin/users/' + encodeURIComponent(id))).data || fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+async function personCard(get, id, fallback, label) {
+  const user = await loadAdminUser(get, id, fallback);
+  const avatar = el('span', { class: 'admin-person-avatar', 'aria-hidden': 'true' }, initials(user));
+  const imageUrl = await loadProtectedImage(profileImagePath(user));
+  if (imageUrl) avatar.replaceChildren(el('img', { src: imageUrl, alt: '', onload: () => releaseObjectUrl(imageUrl), onerror: () => releaseObjectUrl(imageUrl) }));
+  const identity = user.username
+    ? link('@' + user.username, 'profile?username=' + encodeURIComponent(user.username))
+    : el('span', {}, user.name || 'Cuenta no disponible');
+  return el('div', { class: 'admin-person' }, avatar,
+    el('div', { class: 'admin-person-copy' }, el('span', { class: 'admin-person-label' }, label),
+      el('strong', {}, user.name || 'Usuario'), identity, !user.username && user.authId && el('small', { class: 'muted' }, 'ID: ' + user.authId)));
 }
 
 async function reportDetail(report, get) {
@@ -49,20 +76,25 @@ async function reportDetail(report, get) {
   const created = reportDate(report.created_at);
   const reviewed = reportDate(report.reviewed_at);
   return el('article', { class: 'report-case' },
+    section('Personas involucradas', el('div', { class: 'admin-people-row' },
+      await personCard(get, report.reporter_auth_id, {}, 'Reportado por'),
+      await personCard(get, snapshot.authId, snapshot, kind === 'Perfil' ? 'Perfil reportado' : 'Autor del contenido'))),
     el('header', {}, muted([states[report.status], created].filter(Boolean).join(' · ')),
       heading((reasonNames[report.reason] || 'Otro motivo') + ' · ' + kind)),
-    section('Denuncia', el('p', {}, 'Reportado por ', reporter), el('p', {}, report.description || 'No se añadió una descripción.')),
-    section('Contenido al recibir el reporte', el('p', {}, kind === 'Perfil' ? 'Perfil de ' : 'Publicado por ', author),
-      snapshot.name && el('strong', {}, snapshot.name), snapshot.title && el('h4', {}, snapshot.title),
-      snapshot.content && el('blockquote', {}, snapshot.content),
+    section('Denuncia', await personCard(get, report.reporter_auth_id, {}, 'Reportado por'), el('p', {}, report.description || 'No se añadió una descripción.')),
+    section('Contenido reportado', await personCard(get, snapshot.authId, snapshot, kind === 'Perfil' ? 'Perfil reportado' : 'Publicado por'), el('p', {}, kind === 'Perfil' ? 'Perfil de ' : 'Publicado por ', author),
+      el('p', { class: 'reported-content-type' }, el('strong', {}, 'Tipo: '), kind),
+      snapshot.name && el('p', {}, el('strong', {}, 'Nombre del perfil: '), snapshot.name), snapshot.title && el('p', {}, el('strong', {}, 'Título de la reseña: '), snapshot.title),
+      snapshot.content && el('div', { class: 'reported-content' }, el('strong', {}, kind === 'Comentario' ? 'Texto del comentario' : 'Texto de la reseña'), el('blockquote', {}, snapshot.content)),
       snapshot.rating != null && el('p', {}, 'Calificación: ' + snapshot.rating), evidence,
+      imagePath && !evidence && muted('Imagen del contenido no disponible.'),
       !Object.keys(snapshot).length && muted('Este reporte no conserva una copia del contenido.'),
       snapshot.igdbId && link('Abrir la reseña', 'game?id=' + encodeURIComponent(snapshot.igdbId) + '&review=' + encodeURIComponent(report.target_id))),
     report.status !== 'PENDING' && section('Resolución', el('p', {}, states[report.status], reviewer && ' por ', reviewer, reviewed && ' · ' + reviewed),
       el('p', {}, report.admin_note || 'Sin nota de moderación.')) );
 }
 
-function reportPreview(report) {
+async function reportPreview(report, get) {
   const snapshot = report.target_snapshot || {};
   const kind = targets[report.target_type] || 'Contenido';
   const reason = reasonNames[report.reason] || 'Otro motivo';
@@ -72,6 +104,9 @@ function reportPreview(report) {
     el('div', { class: 'case-meta' }, el('span', {}, ['Reporte #' + report.id, date].filter(Boolean).join(' · ')),
       el('strong', { class: 'case-status', 'data-state': report.status }, states[report.status] || 'Estado no disponible')),
     el('h3', {}, kind + (subject ? ': ' + subject : ' #' + report.target_id)),
+    el('div', { class: 'admin-people-row' },
+      await personCard(get, report.reporter_auth_id, {}, 'Reporta'),
+      await personCard(get, snapshot.authId, snapshot, 'Reportado')),
     el('p', {}, el('strong', {}, 'Motivo: '), reason),
     el('p', { class: 'case-excerpt' }, el('strong', {}, 'Denuncia: '), report.description?.trim() || 'Sin descripción adicional.'),
     snapshot.content && el('blockquote', { class: 'case-excerpt' }, snapshot.content),
@@ -88,7 +123,7 @@ async function reports({ query, get, request, go }) {
     const { availableActions, suspensionDurations, ...record } = data;
     return panel(heading('Reporte #' + id), jump('Volver a reportes', { status: record.status }), await reportDetail(record, get), availableActions.length > 0 && heading('Acciones disponibles'), chooseAction(availableActions.map(type => [type, labels[type]]), type =>
       form(labels[type], async ({ note, duration }) => {
-        if (!confirm(labels[type] + ' en el reporte #' + id + '?')) return;
+        if (!await confirmDialog(labels[type] + ' en el reporte #' + id + '?')) return;
         await request(endpoint + (type === 'DISMISS_REPORT' ? '/dismiss' : '/actions'),
           { method: 'POST', body: { actionType: type, note, duration } });
         go(path({ report: id }));
@@ -98,7 +133,7 @@ async function reports({ query, get, request, go }) {
   const status = query.get('status') || 'PENDING';
   const { data } = await get(root, { status, page: query.get('page') || 1 });
   return panel(heading('Reportes'), el('nav', { class: 'admin-tabs', 'aria-label': 'Estado del reporte' }, ['PENDING','ACTION_TAKEN','DISMISSED','ALL'].map(s => el('a', { href: '#/' + path({ status: s }), 'aria-current': s === status ? 'page' : undefined }, labels[s]))),
-    data.reports.length ? el('div', { class: 'case-list' }, data.reports.map(reportPreview)) : muted('No hay reportes.'),
+    data.reports.length ? el('div', { class: 'case-list' }, await Promise.all(data.reports.map(report => reportPreview(report, get)))) : muted('No hay reportes.'),
     data.pagination.previousPage && jump('Anterior', { status, page: data.pagination.previousPage }),
     data.pagination.nextPage && jump('Siguiente', { status, page: data.pagination.nextPage }));
 }
@@ -119,6 +154,18 @@ async function users({ query, get, request, go }) {
   const tab = query.get('tab');
   const id = query.get('id');
   const search = form('Buscar', ({ q }) => { go(path({ tab, q })); }, field('Nombre de usuario', 'q', { required: true, value: query.get('q') }));
+  if (tab === 'notifications' && query.get('broadcast') === '1') {
+    return panel(heading('Notificación para todos los usuarios'),
+      jump('Enviar a un usuario', { tab }),
+      form('Enviar a todos', async body => {
+        if (!await confirmDialog('¿Seguro que quieres enviar esta notificación a todos los usuarios?')) return;
+        const result = await request('notifications/broadcast', { method: 'POST', body: { ...body, type: 'ADMIN' } });
+        const recipients = result?.data?.recipients ?? 0;
+        return 'Notificación enviada a ' + recipients + ' usuario' + (recipients === 1 ? '' : 's') + '.';
+      },
+      field('Título', 'title', { required: true, maxlength: 140 }),
+      field('Mensaje', 'body', { required: true, maxlength: 1000 })));
+  }
   if (!id) {
     const rows = query.has('q') ? (await get('auth/users/admin/search', { q: query.get('q') })).data : [];
     const cards = rows.map(user => {
@@ -137,7 +184,9 @@ async function users({ query, get, request, go }) {
       if (tab === 'notifications') return identity;
       return el('article', { class: 'admin-account-result' }, identity, accountState(user));
     });
-    return panel(heading(tab === 'notifications' ? 'Seleccionar destinatario' : 'Usuarios'), search, el('div', { class: 'admin-user-results' }, cards),
+    return panel(heading(tab === 'notifications' ? 'Seleccionar destinatario' : 'Usuarios'),
+      tab === 'notifications' && link('Enviar a todos los usuarios →', path({ tab, broadcast: 1 }), 'menu-link'),
+      search, el('div', { class: 'admin-user-results' }, cards),
       query.has('q') && !rows.length && muted('No se encontraron usuarios.'));
   }
   const base = 'auth/admin/users/' + encodeURIComponent(id);

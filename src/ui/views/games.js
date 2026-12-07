@@ -21,6 +21,7 @@ function card(game, term) {
 }
 
 export function shelf(heading, games, term) {
+  if (heading.toLowerCase().includes('populares')) return popularCarousel(heading, games);
   const track = el('div', { class: 'shelf-track', tabindex: 0, 'aria-label': heading }, games.map(game => card(game, term)));
   const scroll = direction => track.scrollBy({ left: direction * track.clientWidth * 0.85, behavior: 'smooth' });
   const previous = action('‹', () => scroll(-1), 'shelf-arrow');
@@ -30,6 +31,47 @@ export function shelf(heading, games, term) {
   return el('section', { class: 'shelf' }, el('h2', {}, heading),
     games.searchFailed ? muted('No se pudo consultar el servicio de juegos.') :
       games.length ? el('div', { class: 'shelf-controls' }, previous, track, next) : muted('No se encontraron juegos.'));
+}
+
+function popularCarousel(heading, games) {
+  if (games.searchFailed) return el('section', { class: 'shelf' }, el('h2', {}, heading), muted('No se pudo consultar el servicio de juegos.'));
+  if (!games.length) return el('section', { class: 'shelf' }, el('h2', {}, heading), muted('No se encontraron juegos.'));
+
+  const track = el('div', { class: 'popular-carousel-track', tabindex: 0, 'aria-label': heading },
+    games.map(game => link([gameCover(game), el('div', { class: 'popular-game-copy' },
+      el('h3', {}, game.name || 'Juego ' + game.igdbId),
+      game.reviewsCount != null && el('span', { class: 'muted' }, game.reviewsCount + ' reseñas'))],
+      'game?id=' + encodeURIComponent(game.igdbId), 'popular-game-card')));
+  const scroll = direction => track.scrollBy({ left: direction * track.clientWidth * 0.82, behavior: 'smooth' });
+  const previous = action('‹', () => scroll(-1), 'shelf-arrow');
+  const next = action('›', () => scroll(1), 'shelf-arrow');
+  previous.setAttribute('aria-label', 'Juego popular anterior');
+  next.setAttribute('aria-label', 'Siguiente juego popular');
+
+  let timer = null;
+  const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const stop = () => { if (timer) { clearInterval(timer); timer = null; } };
+  const start = () => {
+    if (reduceMotion || timer) return;
+    timer = setInterval(() => {
+      if (!track.isConnected) return stop();
+      const atEnd = track.scrollLeft + track.clientWidth >= track.scrollWidth - 8;
+      if (atEnd) track.scrollTo({ left: 0, behavior: 'smooth' });
+      else scroll(1);
+    }, 4500);
+  };
+  track.addEventListener('mouseenter', stop);
+  track.addEventListener('mouseleave', start);
+  track.addEventListener('focusin', stop);
+  track.addEventListener('focusout', event => {
+    if (!track.contains(event.relatedTarget)) start();
+  });
+  track.addEventListener('touchstart', stop, { passive: true });
+  track.addEventListener('touchend', start, { passive: true });
+  start();
+
+  return el('section', { class: 'shelf popular-carousel' }, el('h2', {}, heading),
+    el('div', { class: 'shelf-controls' }, previous, track, next));
 }
 
 function initials(user) {
@@ -89,17 +131,18 @@ export async function home({ get, query }) {
     nextAchievement(get).catch(() => unavailable('Tu próximo logro', 'No se pudo consultar tu progreso.')),
     friendFavorites(get).catch(() => unavailable('Favoritos de tus amigos', 'No se pudieron cargar tus amistades.'))
   ]);
-  return [heading, popular, genres, library, recent, achievement, friends].flat();
+  return [heading, recent, popular, genres, library, achievement, friends].flat();
 }
 
 async function genreExplorer(get) {
   const labels = { Action: 'Acción', Adventure: 'Aventura', RPG: 'RPG', Strategy: 'Estrategia' };
+  const defaultGenre = 'RPG';
   const genres = Object.keys(labels);
   const { byGenre } = await get('games/dashboard', { genres: genres.join(','), limit: 12 });
   const show = genre => shelf(labels[genre], byGenre[genre] || []);
-  const results = el('div', {}, show(genres[0]));
+  const results = el('div', {}, show(defaultGenre));
   const buttons = genres.map((genre, index) => el('button', {
-    type: 'button', class: 'secondary', 'aria-pressed': String(index === 0),
+    type: 'button', class: 'secondary', 'aria-pressed': String(genre === defaultGenre),
     onclick: () => {
       buttons.forEach((button, i) => button.setAttribute('aria-pressed', String(i === index)));
       results.replaceChildren(show(genre));
@@ -172,38 +215,29 @@ async function friendFavorites(get) {
   let page = 1;
   while (page) {
     const response = await get('friends', { page, limit: 50 });
-    friends.push(...response.data);
+    friends.push(...data(response));
     page = response.pagination?.nextPage;
   }
-  const title = el('h2', {}, 'Favoritos de tus amigos');
-  if (!friends.length) return el('section', { class: 'shelf' }, title, link('Buscar amistades', 'friends'));
-  const initialIndex = Math.floor(Math.random() * friends.length);
-  const options = await Promise.all(friends.map(async (friend, index) => {
+  if (!friends.length) return null;
+
+  const favoriteResponses = await Promise.all(friends.map(async friend => {
     const id = friend.friend_auth_id ?? friend.friendAuthId;
-    const user = await get('auth/users/' + segment(id) + '/profile').then(data).catch(() => null);
-    return { id, label: user?.username ? '@' + user.username : 'Amigo ' + (index + 1) };
-  }));
-  async function favoritesFor(friend) {
+    if (!id) return [];
     try {
-      const response = await get('favorites/user/' + segment(friend.id), { page: 1, limit: 12 });
-      const games = await Promise.all(response.data.map(row => {
-        const id = row.igdb_id ?? row.igdbId;
-        return get('games/' + segment(id)).catch(() => ({ igdbId: id, name: 'Juego ' + id }));
-      }));
-      return games.length ? shelf(friend.label, games) : muted(friend.label + ' aún no tiene favoritos.');
+      return data(await get('favorites/user/' + segment(id), { page: 1, limit: 12 }));
     } catch {
-      return muted('No se pudieron cargar los favoritos de ' + friend.label + '.');
+      return [];
     }
-  }
-  const results = el('div', { 'aria-live': 'polite' }, await favoritesFor(options[initialIndex]));
-  let version = 0;
-  const picker = el('select', { onchange: async () => {
-    const current = ++version;
-    results.replaceChildren(muted('Cargando favoritos…'));
-    const shelf = await favoritesFor(options[picker.selectedIndex]);
-    if (current === version) results.replaceChildren(shelf);
-  } }, options.map((friend, index) => el('option', { value: friend.id, selected: index === initialIndex }, friend.label)));
-  return el('section', { class: 'shelf' }, title, el('label', { class: 'field' }, 'Amigo', picker), results);
+  }));
+  const favoriteIds = [...new Set(favoriteResponses.flat()
+    .map(row => row.igdb_id ?? row.igdbId)
+    .filter(Boolean)
+    .map(String))].slice(0, 12);
+  if (!favoriteIds.length) return null;
+
+  const games = await Promise.all(favoriteIds.map(id =>
+    get('games/' + segment(id)).catch(() => ({ igdbId: id, name: 'Juego ' + id }))));
+  return shelf('Favoritos de tus amigos', games);
 }
 
 async function communityReviews(get) {

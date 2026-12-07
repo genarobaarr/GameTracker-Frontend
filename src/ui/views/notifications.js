@@ -1,4 +1,4 @@
-import { action, el, link, muted, panel, title } from '../components.js';
+import { action, confirmDialog, el, link, muted, panel, title } from '../components.js?v=3';
 import { gameCover } from './games.js?v=5';
 
 const PAGE_SIZE = 20;
@@ -59,6 +59,7 @@ async function card(item, request, game) {
     el('h2', {}, item.title || 'Notificación'), el('p', {}, item.body || ''),
     el('div', { class: 'notification-actions' }, targetLink, read,
       action('Eliminar', async () => {
+        if (!await confirmDialog('¿Seguro que quieres eliminar esta notificación?')) return;
         try { await request('notifications/' + encodeURIComponent(idOf(item)), { method: 'DELETE' }); node.remove(); }
         catch (error) { feedback.className = 'message error notification-feedback'; feedback.textContent = error.message; }
       }, 'secondary')),
@@ -79,7 +80,7 @@ export async function notifications({ query, request, get, go }) {
   const pagination = result?.pagination || {};
   const feedback = el('p', { class: 'message notification-feedback', role: 'status', 'aria-live': 'polite' });
   const deleteRead = action('Eliminar leídas', async event => {
-    if (!window.confirm('¿Eliminar todas las notificaciones leídas?')) return;
+    if (!await confirmDialog('¿Eliminar todas las notificaciones leídas?')) return;
     const button = event.currentTarget;
     button.disabled = true;
     button.textContent = 'Eliminando…';

@@ -1,4 +1,4 @@
-import { el, field, form } from '../components.js';
+import { confirmDialog, el, field, form } from '../components.js?v=3';
 
 export function chooseAction(options, renderForm) {
   if (!options.length) return null;
@@ -32,7 +32,7 @@ export function accountActions(id, username, request, refresh) {
       const days = suspensionDays[duration];
       if (cmd === 'suspend' && !days) throw new Error('Selecciona la duración de la suspensión.');
       const period = days ? ' por ' + days + (days === 1 ? ' día' : ' días') : '';
-      if (!confirm(label + ': @' + username + period + '?')) return;
+      if (!await confirmDialog(label + ': @' + username + period + '?')) return;
       await request(base + '/' + cmd, { method: cmd === 'profile-photo' ? 'DELETE' : 'PATCH',
         body: { reason, suspendedUntil: days && new Date(Date.now() + days * 86400000).toISOString() } });
       refresh();

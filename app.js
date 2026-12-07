@@ -1,7 +1,7 @@
 import { api } from './src/domain/api.js?v=8';
 import { session } from './src/domain/session.js';
-import { startRouter } from './src/navigation/router.js?v=54';
-import { action, el, panel, title } from './src/ui/components.js';
+import { startRouter } from './src/navigation/router.js?v=60';
+import { action, confirmDialog, el, panel, title } from './src/ui/components.js?v=3';
 
 import { initializeTheme } from './src/ui/theme.js';
 
@@ -23,7 +23,8 @@ async function initialize() {
     } catch (error) {
       if (![401, 403, 404].includes(error.status)) {
         content.replaceChildren(panel(title('GameTracker'), el('p', { role: 'alert' }, error.message),
-          el('div', { class: 'actions' }, action('Reintentar', initialize), action('Cerrar sesión', () => {
+          el('div', { class: 'actions' }, action('Reintentar', initialize), action('Cerrar sesión', async () => {
+            if (!await confirmDialog('¿Seguro que quieres cerrar sesión?')) return;
             session.clear();
             location.hash = '#/login';
             startRouter(header, content);

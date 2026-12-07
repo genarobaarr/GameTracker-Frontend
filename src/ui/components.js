@@ -13,8 +13,45 @@ export const link = (label, path, className) => el('a', { href: '#/' + path, cla
 export const muted = text => el('p', { class: 'muted' }, text);
 export const title = text => el('h1', {}, text);
 export const panel = (...children) => el('section', { class: 'panel' }, children);
+
+export function confirmDialog(message, { title = 'Confirmar acción', confirmLabel = 'Confirmar', cancelLabel = 'Cancelar' } = {}) {
+  return new Promise(resolve => {
+    const cancel = el('button', { type: 'button', class: 'secondary' }, cancelLabel);
+    const confirm = el('button', { type: 'button' }, confirmLabel);
+    const close = value => {
+      document.removeEventListener('keydown', onKeydown);
+      dialog.remove();
+      resolve(value);
+    };
+    const onKeydown = event => {
+      if (event.key === 'Escape') close(false);
+    };
+    cancel.addEventListener('click', () => close(false));
+    confirm.addEventListener('click', () => close(true));
+    const dialog = el('div', { class: 'confirm-dialog-backdrop' },
+      el('section', { class: 'confirm-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'confirm-dialog-title' },
+        el('h2', { id: 'confirm-dialog-title' }, title),
+        el('p', {}, message),
+        el('div', { class: 'confirm-dialog-actions' }, cancel, confirm)));
+    dialog.addEventListener('click', event => {
+      if (event.target === dialog) close(false);
+    });
+    document.addEventListener('keydown', onKeydown);
+    document.body.append(dialog);
+    confirm.focus();
+  });
+}
+
+function buttonIcon(label) {
+  if (typeof label !== 'string') return;
+  if (label === 'Buscar') return 'search';
+
+  if (/^Eliminar(?: |$)/.test(label)) return 'delete';
+}
+
 export const action = (label, onclick, className = 'secondary') =>
-  el('button', { type: 'button', class: className, onclick }, label);
+  el('button', { type: 'button', class: className, 'data-icon': buttonIcon(label), onclick },
+    label === 'Cerrar sesión' && el('img', { class: 'logout-icon', src: './src/resources/cerrarSesion.png', alt: '', width: 24, height: 24 }), label);
 
 export function field(label, name, attrs = {}) {
   return el('label', { class: 'field' }, label, el('input', { name, ...attrs }));
@@ -22,7 +59,7 @@ export function field(label, name, attrs = {}) {
 
 export function form(label, submit, ...fields) {
   const message = el('p', { class: 'message', role: 'status', 'aria-live': 'polite' });
-  const button = el('button', { type: 'submit' }, label);
+  const button = el('button', { type: 'submit', 'data-icon': buttonIcon(label) }, label);
   return el('form', { onsubmit: async event => {
     event.preventDefault();
     if (button.disabled) return;

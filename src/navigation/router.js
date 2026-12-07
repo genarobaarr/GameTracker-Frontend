@@ -1,8 +1,8 @@
 import { api, segment } from '../domain/api.js?v=8';
 import { session } from '../domain/session.js';
-import { action, el, link, muted, panel, title } from '../ui/components.js';
+import { action, confirmDialog, el, link, muted, panel, title } from '../ui/components.js?v=3';
 import { forgot, login, register, reset, verify } from '../ui/views/auth.js?v=2';
-import { home } from '../ui/views/games.js?v=10';
+import { home } from '../ui/views/games.js?v=12';
 import { gameDetail } from '../ui/views/game-detail.js?v=18';
 import { popularReviews, recentReviews } from '../ui/views/review-feed.js?v=4';
 import { profile } from '../ui/views/profile.js?v=25';
@@ -12,7 +12,7 @@ import { leaderboards } from '../ui/views/leaderboards.js?v=5';
 import { themeToggle } from '../ui/theme.js';
 import { settings } from '../ui/views/settings.js?v=2';
 import { notifications } from '../ui/views/notifications.js?v=2';
-import { gameCover } from '../ui/views/games.js?v=10';
+import { gameCover } from '../ui/views/games.js?v=12';
 import { achievements } from '../ui/views/achievements.js?v=4';
 
 function notificationTarget(item) {
@@ -36,7 +36,7 @@ const routes = new Map([
   ['recent', ['Reciente', recentReviews, true]],
   ['game', ['Detalle del juego', gameDetail, true]],
   ['profile', ['Mi perfil', profile, true]],
-  ['admin', ['Administración', async ctx => (await import('../ui/views/admin.js?v=14')).admin(ctx), true]],
+  ['admin', ['Administración', async ctx => (await import('../ui/views/admin.js?v=20')).admin(ctx), true]],
   ['settings', ['Configuración', settings, true]],
   ['friends', ['Amistades', friends, true]],
   ['leaderboards', ['Marcadores', leaderboards, true]],
@@ -137,7 +137,8 @@ export function startRouter(header, content) {
         link('Marcadores', 'leaderboards', 'menu-link'),
         link('Mis logros', 'achievements', 'menu-link'),
         themeToggle(),
-        action('Cerrar sesión', () => {
+        action('Cerrar sesión', async () => {
+          if (!await confirmDialog('¿Seguro que quieres cerrar sesión?')) return;
           session.clear();
           go('login');
         })));

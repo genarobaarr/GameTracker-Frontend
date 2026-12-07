@@ -1,6 +1,6 @@
 import { data, items, segment } from '../../domain/api.js?v=8';
 import { session } from '../../domain/session.js';
-import { action, el, link, muted, title } from '../components.js';
+import { action, confirmDialog, el, link, muted, title } from '../components.js?v=3';
 import { gameCover, shelf } from './games.js?v=5';
 import { loadProtectedImage, profileImagePath } from '../profile-image.js';
 import { reportMenu } from '../report.js';
@@ -65,7 +65,7 @@ async function loadFavoriteState(get, id) {
 
 async function loadReviews(get, id, sort = 'likes') {
   try {
-    const result = data(await get('reviews/game/' + id, { page: 1, limit: 50, sort }));
+    const result = data(await get('reviews/game/' + id, { page: 1, limit: 20, sort }));
     return {
       reviews: Array.isArray(result?.reviews) ? result.reviews : [],
       summary: result?.summary || null,
@@ -82,7 +82,7 @@ async function loadProfileImage(profile) {
 
 async function loadComments(get, reviewId) {
   try {
-    const result = data(await get('reviews/' + encodeURIComponent(reviewId) + '/comments', { page: 1, limit: 50 }));
+    const result = data(await get('reviews/' + encodeURIComponent(reviewId) + '/comments', { page: 1, limit: 20 }));
     return {
       comments: Array.isArray(result?.comments) ? result.comments : [],
       error: null
@@ -153,6 +153,7 @@ function favoriteControls(id, initialState, request) {
     button.setAttribute('aria-label', isFavorite ? 'Quitar de favoritos' : 'Agregar a favoritos');
   }
   const button = action([add, saved, remove], async () => {
+    if (isFavorite && !await confirmDialog('¿Seguro que quieres quitar este juego de tus favoritos?')) return;
     button.disabled = true;
     message.textContent = '';
     message.className = 'message detail-action-message';
@@ -219,6 +220,7 @@ function reviewCard(review, request, gameId, go, highlighted = false) {
             withinWindow && action('Editar', () => card.replaceChildren(editReviewForm(review, request, gameId, go)), 'secondary'),
             !withinWindow && muted('Solo puedes editar tu reseña durante los primeros 30 minutos.'),
             action('Eliminar', async event => {
+              if (!await confirmDialog('¿Seguro que quieres eliminar esta reseña?')) return;
               const button = event.currentTarget;
               button.disabled = true;
               try { await request('reviews/' + encodeURIComponent(review.id), { method: 'DELETE' }); go('game?id=' + encodeURIComponent(gameId)); }
@@ -315,6 +317,7 @@ function commentLikeControls(comment, request) {
 function commentCard(comment, request) {
   let card;
   const remove = comment.auth_id === session.user.authId && action('Eliminar comentario', async () => {
+    if (!await confirmDialog('¿Seguro que quieres eliminar este comentario?')) return;
     remove.disabled = true;
     try {
       await request('comments/' + encodeURIComponent(comment.id), { method: 'DELETE' });

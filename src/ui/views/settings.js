@@ -1,5 +1,5 @@
 import { session } from '../../domain/session.js';
-import { action, el, field, form, link, muted, panel, title } from '../components.js';
+import { action, confirmDialog, el, field, form, link, muted, panel, title } from '../components.js?v=3';
 import { isAllowedProfileImage, loadProtectedImage, profileImagePath } from '../profile-image.js';
 
 function initials(user) {
@@ -25,6 +25,7 @@ function photoForm(request, go) {
   const input = el('input', { name: 'image', type: 'file', accept: 'image/jpeg,image/png', required: true });
   const submit = el('button', { type: 'submit' }, 'Actualizar fotografía');
   const remove = action('Eliminar fotografía', async () => {
+    if (!await confirmDialog('¿Seguro que quieres eliminar tu fotografía de perfil?')) return;
     remove.disabled = true;
     try { await request('auth/me/profile-image', { method: 'DELETE' }); go('settings?updated=' + Date.now()); }
     catch (error) { message.className = 'message error'; message.textContent = error.message; remove.disabled = false; }

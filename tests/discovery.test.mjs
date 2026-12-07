@@ -95,10 +95,24 @@ test('home shows genre shelves, favorites, unsaved suggestions and recent review
   }
   assert.ok(nodes.flatMap(all).some(n => n.attrs.href === '#/game?id=42&compose=1'));
   assert.ok(nodes.flatMap(all).some(n => n.attrs.href === '#/profile?username=autor'));
-  assert.match(nodes.map(text).join(' '), /@amiga/);
+  assert.doesNotMatch(nodes.map(text).join(' '), /@amiga/);
+  assert.ok(!all(nodes.find(n => text(n).includes('Favoritos de tus amigos'))).some(n => n.tag === 'select'));
   assert.match(nodes.map(text).join(' '), /Favorito de mi amiga/);
   assert.match(nodes.map(text).join(' '), /Te faltan: 1/);
   const suggestions = nodes.find(n => text(n).includes('Porque guardaste'));
   assert.deepEqual(all(suggestions).filter(n => n.tag === 'a').map(n => n.attrs.href), ['#/game?id=99']);
   assert.ok(nodes.flatMap(all).some(n => n.attrs.href === '#/game?id=42&review=8'));
+});
+
+test('home hides friends favorites when no friend has saved games', async () => {
+  for (const friends of [[], [{ friend_auth_id: 'a' }, { friend_auth_id: 'b' }]]) {
+    const checked = [];
+    const nodes = await home({ query: new URLSearchParams(), get: async path => {
+      if (path === 'friends') return { data: friends };
+      if (path.startsWith('favorites/user/')) checked.push(path);
+      return { data: [] };
+    } });
+    assert.equal(new Set(checked).size, friends.length);
+    assert.doesNotMatch(nodes.map(text).join(' '), /Favoritos de tus amigos/);
+  }
 });

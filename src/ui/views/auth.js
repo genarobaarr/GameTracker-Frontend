@@ -1,6 +1,6 @@
 import { api } from '../../domain/api.js?v=8';
 import { session } from '../../domain/session.js';
-import { action, el, field, form, link, muted, title } from '../components.js';
+import { action, el, field, form, link, muted, title } from '../components.js?v=3';
 
 function password(label = 'Contraseña', name = 'password', autocomplete = 'new-password') {
   const input = el('input', { name, type: 'password', minlength: autocomplete === 'current-password' ? undefined : 8, maxlength: autocomplete === 'current-password' ? undefined : 30, autocomplete, required: true, id: name });

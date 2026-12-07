@@ -1,6 +1,6 @@
 import { data, segment } from '../../domain/api.js?v=8';
 import { session } from '../../domain/session.js';
-import { action, el, link, muted, title } from '../components.js';
+import { action, confirmDialog, el, link, muted, title } from '../components.js?v=3';
 import { loadProtectedImage, profileImagePath } from '../profile-image.js';
 
 function initials(user) {
@@ -56,8 +56,9 @@ async function loadRequestProfiles(get, requests, direction) {
   })).then(results => results.filter(Boolean));
 }
 
-function operationButton(label, task, go, message, path = 'friends', className = 'secondary') {
+function operationButton(label, task, go, message, path = 'friends', className = 'secondary', confirmation) {
   const button = action(label, async () => {
+    if (confirmation && !await confirmDialog(confirmation)) return;
     button.disabled = true;
     message.textContent = '';
     message.className = 'message profile-action-message';
@@ -79,9 +80,9 @@ async function requestCard(user, request, direction, requestApi, go) {
   const id = requestId(request);
   const buttons = direction === 'incoming' ? [
     operationButton('Aceptar', () => requestApi('friends/requests/' + encodeURIComponent(id) + '/accept', { method: 'PUT' }), go, message),
-    operationButton('Rechazar', () => requestApi('friends/requests/' + encodeURIComponent(id) + '/reject', { method: 'PUT' }), go, message, 'friends', 'secondary')
+    operationButton('Rechazar', () => requestApi('friends/requests/' + encodeURIComponent(id) + '/reject', { method: 'PUT' }), go, message, 'friends', 'secondary', '¿Seguro que quieres rechazar esta solicitud de amistad?')
   ] : [
-    operationButton('Cancelar solicitud', () => requestApi('friends/requests/' + encodeURIComponent(id), { method: 'DELETE' }), go, message)
+    operationButton('Cancelar solicitud', () => requestApi('friends/requests/' + encodeURIComponent(id), { method: 'DELETE' }), go, message, 'friends', 'secondary', '¿Seguro que quieres cancelar esta solicitud de amistad?')
   ];
   return el('article', { class: 'profile-request' },
     await profileAvatar(user, 'profile-friend-avatar'),

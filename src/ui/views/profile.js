@@ -1,11 +1,14 @@
 import { accountActions } from './account-actions.js?v=3';
 import { data, segment } from '../../domain/api.js?v=8';
 import { session } from '../../domain/session.js';
-import { el, link, muted, title, action } from '../components.js';
+import { action, confirmDialog, el, link, muted, title } from '../components.js?v=3';
 import { gameCover, shelf } from './games.js?v=5';
 import { loadProtectedImage, profileImagePath } from '../profile-image.js';
 import { reportMenu } from '../report.js?v=3';
 import { achievementCard, loadAchievements } from './achievements.js?v=4';
+import { pageNumber } from '../pagination.js';
+
+const REVIEWS_PAGE_SIZE = 15;
 
 const date = new Intl.DateTimeFormat('es-MX', { dateStyle: 'long', timeZone: 'UTC' });
 
@@ -45,8 +48,9 @@ function requestId(request) {
   return request?.id ?? request?.requestId;
 }
 
-function operationButton(label, task, go, path, message, className = 'secondary') {
+function operationButton(label, task, go, path, message, className = 'secondary', confirmation) {
   const button = action(label, async () => {
+    if (confirmation && !await confirmDialog(confirmation)) return;
     button.disabled = true;
     message.textContent = '';
     message.className = 'message profile-action-message';
@@ -78,7 +82,7 @@ function friendshipActions(user, statusResult, requestApi, go, username) {
   } else if (status === 'PENDING_OUTGOING' && id) {
     buttons = [operationButton('Cancelar solicitud', () => requestApi('friends/requests/' + encodeURIComponent(id), {
       method: 'DELETE'
-    }), go, path, message)];
+    }), go, path, message, 'secondary', '¿Seguro que quieres cancelar esta solicitud de amistad?')];
   } else if (status === 'PENDING_INCOMING' && id) {
     buttons = [
       operationButton('Aceptar', () => requestApi('friends/requests/' + encodeURIComponent(id) + '/accept', {
@@ -86,12 +90,12 @@ function friendshipActions(user, statusResult, requestApi, go, username) {
       }), go, path, message),
       operationButton('Rechazar', () => requestApi('friends/requests/' + encodeURIComponent(id) + '/reject', {
         method: 'PUT'
-      }), go, path, message, 'secondary')
+      }), go, path, message, 'secondary', '¿Seguro que quieres rechazar esta solicitud de amistad?')
     ];
   } else if (status === 'FRIENDS') {
     buttons = [operationButton('Eliminar amistad', () => requestApi('friends/' + encodeURIComponent(user.authId), {
       method: 'DELETE'
-    }), go, path, message, 'secondary')];
+    }), go, path, message, 'secondary', '¿Seguro que quieres eliminar esta amistad?')];
   }
 
   if (!buttons.length) return null;
@@ -150,14 +154,14 @@ async function loadFavorites(get, result, isOwnProfile) {
   }
 }
 
-async function loadReviews(get, result, sort = 'likes') {
+async function loadReviews(get, result, sort = 'likes', page = 1) {
   const fallback = Array.isArray(result.reviews) ? result.reviews : [];
-  if (!result.authId) return fallback;
+  if (!result.authId) return { reviews: fallback, pagination: null };
 
   try {
     const response = data(await get('reviews/user/' + encodeURIComponent(result.authId), {
-      page: 1,
-      limit: 50,
+      page,
+      limit: REVIEWS_PAGE_SIZE,
       sort
     }));
     const reviews = Array.isArray(response?.reviews) ? response.reviews : fallback;
@@ -178,26 +182,45 @@ async function loadReviews(get, result, sort = 'likes') {
         return enrichedReview;
       }
     }));
-    return enriched.sort((left, right) => {
+    const sorted = enriched.sort((left, right) => {
       if (sort === 'likes') return (right.likes_count ?? right.likesCount ?? 0) - (left.likes_count ?? left.likesCount ?? 0);
       const leftDate = Date.parse(left.created_at || left.createdAt) || 0;
       const rightDate = Date.parse(right.created_at || right.createdAt) || 0;
       return sort === 'oldest' ? leftDate - rightDate : rightDate - leftDate;
     });
+    return { reviews: sorted, pagination: response?.pagination || null };
   } catch {
-    return fallback;
+    return { reviews: fallback, pagination: null };
   }
+}
+
+function reviewsPagination(meta, username, sort, page) {
+  if (!meta || (!meta.hasPreviousPage && !meta.hasNextPage && (meta.totalPages || 0) <= 1)) return null;
+  const path = targetPage => {
+    const params = new URLSearchParams();
+    if (username.toLowerCase() !== session.user.username.toLowerCase()) params.set('username', username);
+    params.set('sort', sort);
+    params.set('page', targetPage);
+    return 'profile?' + params;
+  };
+  const currentPage = meta.page || page;
+  return el('nav', { class: 'pagination', 'aria-label': 'Paginación de reseñas' },
+    (meta.hasPreviousPage || currentPage > 1) && link('Anterior', path(meta.previousPage || currentPage - 1), 'secondary'),
+    meta.totalPages > 1 && el('span', {}, `Página ${currentPage} de ${meta.totalPages} · ${meta.total ?? ''} reseñas`),
+    meta.hasNextPage && link('Siguiente', path(meta.nextPage || currentPage + 1), 'secondary'));
 }
 
 export async function profile({ get, request, query, go }) {
   const requestedUsername = query.get('username')?.trim();
   const reviewSort = ['likes', 'recent', 'oldest'].includes(query.get('sort')) ? query.get('sort') : 'likes';
+  const reviewPage = pageNumber(query);
   const username = requestedUsername || session.user.username;
   const isOwnProfile = username.toLowerCase() === session.user.username.toLowerCase();
   const result = data(await get('auth/users/' + segment(username)));
   const friends = Array.isArray(result.friends) ? result.friends : [];
   const library = await loadFavorites(get, result, isOwnProfile);
-  const reviews = await loadReviews(get, result, reviewSort);
+  const reviewState = await loadReviews(get, result, reviewSort, reviewPage);
+  const reviews = reviewState.reviews;
   const favoriteGames = await loadFavoriteGames(get, library);
   let achievementSummary = null;
   if (result.authId) {
@@ -290,6 +313,7 @@ export async function profile({ get, request, query, go }) {
     favoritesSection,
     el('div', { class: 'profile-review-filter' }, reviewSortControl),
     section('Reseñas', reviews.length ?
-      el('div', { class: 'profile-reviews' }, reviews.map(review => reviewCard(review, request))) :
+      el('div', { class: 'profile-reviews' }, reviews.map(review => reviewCard(review, request)),
+        reviewsPagination(reviewState.pagination, username, reviewSort, reviewPage)) :
       muted('Todavía no has publicado reseñas.')));
 }
