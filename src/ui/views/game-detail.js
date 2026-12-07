@@ -1,8 +1,8 @@
-import { data, items, segment } from '../../domain/api.js?v=8';
+import { data, items, segment } from '../../domain/api.js?v=9';
 import { session } from '../../domain/session.js';
 import { action, confirmDialog, el, link, muted, ratingStars, title } from '../components.js?v=4';
 import { gameCover, shelf } from './games.js?v=5';
-import { loadProtectedImage, profileImagePath } from '../profile-image.js';
+import { IMAGE_UPLOAD_HELP, isAllowedProfileImage, isImageTooLarge, loadProtectedImage, profileImagePath } from '../profile-image.js';
 import { reportMenu } from '../report.js';
 
 const date = new Intl.DateTimeFormat('es-MX', { dateStyle: 'long', timeZone: 'UTC' });
@@ -428,7 +428,7 @@ function commentForm(reviewId, gameId, request, go) {
       'Verifica tu correo electrónico para comentar. ', link('Verificar correo', 'verify'));
   }
   const message = el('p', { class: 'message', role: 'status', 'aria-live': 'polite' });
-  const input = el('input', { name: 'image', type: 'file', accept: 'image/*' });
+  const input = el('input', { name: 'image', type: 'file', accept: 'image/jpeg,image/png' });
   const button = el('button', { type: 'submit' }, 'Publicar comentario');
   return el('form', { class: 'comment-form', onsubmit: async event => {
     event.preventDefault();
@@ -437,6 +437,8 @@ function commentForm(reviewId, gameId, request, go) {
     const body = new FormData();
     body.append('content', values.get('content')?.trim() || '');
     const image = values.get('image');
+    if (image?.size && !isAllowedProfileImage(image)) { message.className = 'message error'; message.textContent = 'La imagen debe estar en formato JPG o PNG.'; return; }
+    if (isImageTooLarge(image)) { message.className = 'message error'; message.textContent = 'La imagen no puede superar los 5 MB.'; return; }
     if (image?.size) body.append('image', image);
     button.disabled = true;
     message.textContent = '';
@@ -456,6 +458,7 @@ function commentForm(reviewId, gameId, request, go) {
     el('label', { class: 'field' }, 'Comentario',
       el('textarea', { name: 'content', rows: 3, maxlength: 3000, required: true })),
     el('label', { class: 'field' }, 'Fotografía (opcional)', input),
+    muted(IMAGE_UPLOAD_HELP),
     button,
     message);
 }
@@ -478,7 +481,9 @@ function reviewForm(id, request, go) {
   }
 
   const message = el('p', { class: 'message', role: 'status', 'aria-live': 'polite' });
+  const imageInput = el('input', { name: 'image', type: 'file', accept: 'image/jpeg,image/png' });
   const button = el('button', { type: 'submit' }, 'Publicar reseña');
+  let createdReviewId = null;
   const form = el('form', { class: 'review-form', onsubmit: async event => {
     event.preventDefault();
     if (button.disabled) return;
@@ -486,6 +491,28 @@ function reviewForm(id, request, go) {
     const image = values.get('image');
     const content = values.get('content')?.trim() || '';
     const title = values.get('title')?.trim() || undefined;
+    if (image?.size && !isAllowedProfileImage(image)) { message.className = 'message error'; message.textContent = 'La imagen debe estar en formato JPG o PNG.'; return; }
+    if (isImageTooLarge(image)) { message.className = 'message error'; message.textContent = 'La imagen no puede superar los 5 MB.'; return; }
+    if (createdReviewId) {
+      if (!image?.size) {
+        message.className = 'message error';
+        message.textContent = 'Selecciona otra imagen para intentar subirla.';
+        return;
+      }
+      button.disabled = true;
+      try {
+        const imageBody = new FormData();
+        imageBody.append('image', image);
+        await request('reviews/' + encodeURIComponent(createdReviewId) + '/image', { method: 'POST', body: imageBody });
+        go('game?id=' + encodeURIComponent(id));
+      } catch {
+        message.className = 'message error';
+        message.textContent = 'La imagen no se pudo subir. Selecciona otra e inténtalo de nuevo.';
+        imageInput.value = '';
+        button.disabled = false;
+      }
+      return;
+    }
     button.disabled = true;
     message.textContent = '';
     message.className = 'message';
@@ -503,10 +530,16 @@ function reviewForm(id, request, go) {
       if (image?.size && reviewId) {
         const imageBody = new FormData();
         imageBody.append('image', image);
-        await request('reviews/' + encodeURIComponent(reviewId) + '/image', {
-          method: 'POST',
-          body: imageBody
-        });
+        try {
+          await request('reviews/' + encodeURIComponent(reviewId) + '/image', { method: 'POST', body: imageBody });
+        } catch {
+          createdReviewId = reviewId;
+          message.className = 'message error';
+          message.textContent = 'La reseña se publicó, pero la imagen no se pudo subir. Selecciona otra e inténtalo de nuevo.';
+          imageInput.value = '';
+          button.disabled = false;
+          return;
+        }
       }
       go('game?id=' + encodeURIComponent(id));
     } catch (error) {
@@ -520,8 +553,8 @@ function reviewForm(id, request, go) {
       el('input', { name: 'title', maxlength: 120 })),
     el('label', { class: 'field' }, 'Reseña',
       el('textarea', { name: 'content', rows: 5, maxlength: 5000, required: true })),
-    el('label', { class: 'field' }, 'Fotografía (opcional)',
-      el('input', { name: 'image', type: 'file', accept: 'image/*' })),
+    el('label', { class: 'field' }, 'Fotografía (opcional)', imageInput),
+    muted(IMAGE_UPLOAD_HELP),
     button,
     message);
   return form;

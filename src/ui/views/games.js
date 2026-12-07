@@ -1,4 +1,4 @@
-import { data, items, segment } from '../../domain/api.js?v=8';
+import { data, items, segment } from '../../domain/api.js?v=9';
 import { session } from '../../domain/session.js';
 import { action, el, link, muted, ratingStars } from '../components.js';
 import { loadProtectedImage, profileImagePath, releaseObjectUrl } from '../profile-image.js';

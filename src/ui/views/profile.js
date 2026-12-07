@@ -1,5 +1,5 @@
 import { accountActions } from './account-actions.js?v=3';
-import { data, segment } from '../../domain/api.js?v=8';
+import { data, segment } from '../../domain/api.js?v=9';
 import { session } from '../../domain/session.js';
 import { action, confirmDialog, el, link, muted, ratingStars, title } from '../components.js?v=4';
 import { gameCover, shelf } from './games.js?v=5';
@@ -114,6 +114,9 @@ function reviewCard(review, request) {
   const owner = Boolean(reviewAuthorId && currentUserId && String(reviewAuthorId) === String(currentUserId));
   const game = review.game && { ...review.game, igdbId: review.game.igdbId || gameId };
   const gamePath = 'game?id=' + encodeURIComponent(gameId);
+  const content = typeof review.content === 'string' ? review.content.trim() : '';
+  const isLongContent = content.length > 200;
+  const reviewPath = gamePath + (review.id ? '&review=' + encodeURIComponent(review.id) : '');
   return el('article', { class: 'profile-review' },
     game && el('div', { class: 'profile-review-game' },
       link([gameCover(game), el('h3', {}, game.name || 'Juego ' + gameId)], gamePath, 'profile-review-game-link'),
@@ -124,7 +127,8 @@ function reviewCard(review, request) {
         review.rating != null && ratingStars(review.rating),
         el('span', { class: 'muted' }, (review.likes_count ?? review.likesCount ?? 0) + ' likes'),
         !owner && reportMenu('REVIEW', review.id, request))),
-    review.content && el('p', {}, review.content),
+    content && el('p', {}, isLongContent ? content.slice(0, 200).trimEnd() + '…' : content,
+      isLongContent && [' ', link('Ver reseña completa', reviewPath, 'profile-review-full-link')]),
     formatDate(review.created_at || review.createdAt) &&
       el('small', { class: 'muted' }, formatDate(review.created_at || review.createdAt)));
 }
@@ -296,7 +300,7 @@ export async function profile({ get, request, query, go }) {
       profileAvatar(user, 'profile-avatar', profileImage),
       el('div', { class: 'profile-identity' },
         title(user.name || (isOwnProfile ? 'Mi perfil' : 'Perfil de usuario')),
-        el('p', { class: 'muted' }, '@' + user.username),
+        user.username && el('p', { class: 'muted' }, '@' + user.username),
         formatDate(user.createdAt) && el('small', { class: 'muted' }, 'Miembro desde ' + formatDate(user.createdAt))),
       !isOwnProfile && (statusError ? muted('No se pudo consultar el estado de la amistad.') :
         friendshipActions(user, statusResult, request, go, username)),

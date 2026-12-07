@@ -1,6 +1,6 @@
 import { session } from '../../domain/session.js';
 import { action, confirmDialog, el, field, form, link, muted, panel, title } from '../components.js?v=3';
-import { isAllowedProfileImage, loadProtectedImage, profileImagePath } from '../profile-image.js';
+import { IMAGE_UPLOAD_HELP, isAllowedProfileImage, isImageTooLarge, loadProtectedImage, profileImagePath } from '../profile-image.js';
 
 function initials(user) {
   return (user.name?.trim() || user.username?.trim() || '?').split(/\s+/).slice(0, 2)
@@ -13,7 +13,7 @@ async function accountHeader() {
   if (imageUrl) avatar.prepend(el('img', { src: imageUrl, alt: '' }));
   return el('div', { class: 'settings-account' }, avatar,
     el('strong', {}, session.user.name || session.user.username),
-    el('span', { class: 'muted' }, '@' + session.user.username));
+    session.user.username && el('span', { class: 'muted' }, '@' + session.user.username));
 }
 
 function password(label, name, autocomplete = 'current-password') {
@@ -39,10 +39,11 @@ function photoForm(request, go) {
     const file = new FormData(event.currentTarget).get('image');
     if (!(file instanceof File) || !file.size) { message.className = 'message error'; message.textContent = 'Selecciona una imagen antes de continuar.'; return; }
     if (!isAllowedProfileImage(file)) { message.className = 'message error'; message.textContent = 'La imagen debe estar en formato JPG o PNG.'; return; }
+    if (isImageTooLarge(file)) { message.className = 'message error'; message.textContent = 'La imagen no puede superar los 5 MB.'; return; }
     const body = new FormData(); body.append('image', file); submit.disabled = true; remove.disabled = true;
     try { const result = await request('auth/me/profile', { method: 'PATCH', body }); if (result.user) session.user = result.user; go('settings?updated=' + Date.now()); }
     catch (error) { message.className = 'message error'; message.textContent = error.message; submit.disabled = false; remove.disabled = false; }
-  } }, el('label', { class: 'field' }, 'Selecciona una imagen', input), el('div', { class: 'actions' }, submit, remove), message);
+  } }, el('label', { class: 'field' }, 'Selecciona una imagen', input), muted(IMAGE_UPLOAD_HELP), el('div', { class: 'actions' }, submit, remove), message);
 }
 
 export async function settings({ request, go }) {
@@ -72,7 +73,7 @@ export async function settings({ request, go }) {
   return el('article', { class: 'settings-page' }, link('Volver al catálogo', 'home'), panel(title('Configuración'),
     await accountHeader(),
     el('section', { class: 'profile-section' }, el('h2', {}, 'Nombre de usuario'),
-      el('p', { class: 'settings-current-value' }, '@' + session.user.username),
+      session.user.username && el('p', { class: 'settings-current-value' }, '@' + session.user.username),
       editor('Editar nombre de usuario', usernameForm)),
     el('section', { class: 'profile-section' }, el('h2', {}, 'Fotografía de perfil'),
       currentPhoto,

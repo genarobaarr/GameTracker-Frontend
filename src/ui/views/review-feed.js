@@ -1,5 +1,5 @@
 import { apiBase } from '../../../config.js';
-import { data, segment } from '../../domain/api.js?v=8';
+import { data, segment } from '../../domain/api.js?v=9';
 import { el, link, muted, ratingStars, title } from '../components.js';
 import { pageNumber, pagination } from '../pagination.js';
 import { gameCover } from './games.js?v=5';

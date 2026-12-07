@@ -1,4 +1,4 @@
-import { data } from '../../domain/api.js?v=8';
+import { data } from '../../domain/api.js?v=9';
 import { el, muted, title } from '../components.js';
 
 function formatDate(value) {

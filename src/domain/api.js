@@ -29,8 +29,9 @@ export async function api(path, { method = 'GET', body, signal, query, auth = tr
   }
   const result = await response.json().catch(() => null);
   if (!response.ok) {
-    if (response.status === 401 && headers.has('Authorization')) {
+    if ([401, 403].includes(response.status) && headers.has('Authorization')) {
       session.clear();
+      session.setNotice('Por favor, vuelve a iniciar sesión.');
       location.hash = '#/login';
     }
     throw Object.assign(new Error(result?.message || 'La solicitud falló (' + response.status + ').'), {

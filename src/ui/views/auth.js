@@ -1,4 +1,4 @@
-import { api } from '../../domain/api.js?v=8';
+import { api } from '../../domain/api.js?v=9';
 import { session } from '../../domain/session.js';
 import { action, el, field, form, link, muted, title } from '../components.js?v=3';
 
@@ -39,7 +39,8 @@ const code = () => field('Código de seis dígitos', 'code', { autocomplete: 'on
 const card = (heading, ...content) => el('section', { class: 'auth panel' }, title('GameTracker'), el('h2', {}, heading), content);
 
 export function login(context) {
-  return card('Iniciar sesión', form('Entrar', async values => {
+  const notice = session.consumeNotice();
+  return card('Iniciar sesión', notice && el('p', { class: 'message', role: 'alert' }, notice), form('Entrar', async values => {
     session.set(await api('auth/login', { method: 'POST', body: values, auth: false }));
     context.go('home');
   }, email(), password('Contraseña', 'password', 'current-password')),

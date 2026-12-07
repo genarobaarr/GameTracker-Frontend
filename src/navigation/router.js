@@ -1,28 +1,51 @@
-import { api, segment } from '../domain/api.js?v=8';
+import { api, segment } from '../domain/api.js?v=9';
 import { session } from '../domain/session.js';
 import { action, confirmDialog, el, link, muted, panel, title } from '../ui/components.js?v=3';
-import { forgot, login, register, reset, verify } from '../ui/views/auth.js?v=3';
+import { forgot, login, register, reset, verify } from '../ui/views/auth.js?v=4';
 import { home } from '../ui/views/games.js?v=13';
 import { gameDetail } from '../ui/views/game-detail.js?v=30';
 import { popularReviews, recentReviews } from '../ui/views/review-feed.js?v=4';
-import { profile } from '../ui/views/profile.js?v=25';
+import { profile } from '../ui/views/profile.js?v=26';
 import { friends } from '../ui/views/friends.js?v=2';
 import { leaderboards } from '../ui/views/leaderboards.js?v=5';
 
 import { themeToggle } from '../ui/theme.js';
 import { settings } from '../ui/views/settings.js?v=4';
-import { notifications } from '../ui/views/notifications.js?v=2';
+import { notifications } from '../ui/views/notifications.js?v=4';
 import { gameCover } from '../ui/views/games.js?v=12';
 import { achievements } from '../ui/views/achievements.js?v=4';
 
 function notificationTarget(item) {
   const metadata = item?.metadata || {};
+  const type = item?.type;
   const direct = metadata.path || metadata.url || metadata.href;
   if (typeof direct === 'string') return direct.startsWith('#/') ? direct.slice(2) : direct.startsWith('/') ? direct.slice(1) : null;
+  if (type?.startsWith('friend.')) return 'friends';
+  if (type === 'achievement.unlocked') return 'achievements';
+  if (type === 'user.email_verified' || type?.startsWith('account.') || type?.startsWith('moderation.')) return 'settings';
   const gameId = metadata.igdbId ?? metadata.igdb_id;
   const reviewId = metadata.reviewId ?? metadata.review_id;
   if (gameId && reviewId) return 'game?id=' + encodeURIComponent(gameId) + '&review=' + encodeURIComponent(reviewId);
   return gameId ? 'game?id=' + encodeURIComponent(gameId) : null;
+}
+
+function notificationText(value, fallback) {
+  return value == null || (typeof value === 'string' && (!value.trim() || value.trim().toLowerCase() === 'null')) ? fallback : value;
+}
+
+function notificationTitle(item) {
+  if (notificationText(item?.title, '')) return item.title;
+  if (item?.type === 'achievement.unlocked') return 'Logro desbloqueado';
+  if (item?.type === 'user.email_verified') return 'Correo verificado';
+  return 'Notificación';
+}
+
+function notificationBody(item) {
+  if (notificationText(item?.body, '')) return item.body;
+  if (item?.type === 'friend.request_received') return 'Tienes una nueva solicitud de amistad.';
+  if (item?.type === 'achievement.unlocked') return 'Has desbloqueado un logro.';
+  if (item?.type === 'user.email_verified') return 'Tu correo electrónico fue verificado.';
+  return '';
 }
 
 const routes = new Map([
@@ -94,8 +117,8 @@ export function startRouter(header, content) {
           const row = el('article', { class: 'notification-preview' + (!item.read_at ? ' unread' : '') },
             game && target && link(gameCover(game), target, 'notification-preview-cover'),
             el('div', { class: 'notification-preview-copy' },
-              el('strong', {}, item.title || 'Notificación'),
-              el('p', {}, item.body || '')),
+              el('strong', {}, notificationTitle(item)),
+              el('p', {}, notificationBody(item))),
             target && link('Abrir', target, 'notification-preview-link'));
           if (!item.read_at) row.append(action('✓', async () => {
             try {
@@ -129,7 +152,7 @@ export function startRouter(header, content) {
     const accountMenu = user && el('details', { class: 'account-menu' },
       el('summary', { class: 'account-menu-toggle', 'aria-label': 'Abrir menú de cuenta' }, '⋯'),
       el('div', { class: 'account-menu-panel' },
-        el('p', { class: 'account-menu-user muted' }, '@' + user.username),
+        el('p', { class: 'account-menu-user muted' }, user.username ? '@' + user.username : 'Cuenta'),
         user.role === 'ADMIN' && link('Panel de administración', 'admin', 'menu-link'),
         link('Mi perfil', 'profile', 'menu-link'),
         link('Configuración de perfil y cuenta', 'settings', 'menu-link'),

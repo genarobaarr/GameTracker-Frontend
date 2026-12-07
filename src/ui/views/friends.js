@@ -1,4 +1,4 @@
-import { data, segment } from '../../domain/api.js?v=8';
+import { data, segment } from '../../domain/api.js?v=9';
 import { session } from '../../domain/session.js';
 import { action, confirmDialog, el, link, muted, title } from '../components.js?v=3';
 import { loadProtectedImage, profileImagePath } from '../profile-image.js';

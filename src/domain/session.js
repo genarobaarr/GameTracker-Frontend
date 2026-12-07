@@ -1,4 +1,5 @@
 const key = 'gametracker.session';
+const noticeKey = 'gametracker.notice';
 
 export const session = {
   user: null,
@@ -12,5 +13,13 @@ export const session = {
   clear() {
     sessionStorage.removeItem(key);
     this.user = null;
+  },
+  setNotice(message) {
+    sessionStorage.setItem(noticeKey, message);
+  },
+  consumeNotice() {
+    const message = sessionStorage.getItem(noticeKey);
+    sessionStorage.removeItem(noticeKey);
+    return message;
   }
 };

@@ -8,10 +8,29 @@ const dateOf = value => {
   const date = new Date(value);
   return value && !Number.isNaN(date.getTime()) ? new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium', timeStyle: 'short' }).format(date) : '';
 };
+const isEmptyText = value => value == null || (typeof value === 'string' && (!value.trim() || value.trim().toLowerCase() === 'null'));
+const titleOf = item => {
+  if (!isEmptyText(item?.title)) return item.title;
+  if (item?.type?.startsWith('friend.')) return 'Notificación de amistad';
+  if (item?.type === 'achievement.unlocked') return 'Logro desbloqueado';
+  if (item?.type === 'user.email_verified') return 'Correo verificado';
+  return 'Notificación';
+};
+const bodyOf = item => {
+  if (!isEmptyText(item?.body)) return item.body;
+  if (item?.type === 'friend.request_received') return 'Tienes una nueva solicitud de amistad.';
+  if (item?.type === 'achievement.unlocked') return 'Has desbloqueado un logro.';
+  if (item?.type === 'user.email_verified') return 'Tu correo electrónico fue verificado.';
+  return '';
+};
 
 function targetOf(item) {
+  const type = item?.type;
   const target = item?.metadata?.path || item?.metadata?.url || item?.metadata?.href;
   if (typeof target !== 'string') {
+    if (type?.startsWith('friend.')) return 'friends';
+    if (type === 'achievement.unlocked') return 'achievements';
+    if (type === 'user.email_verified' || type?.startsWith('account.') || type?.startsWith('moderation.')) return 'settings';
     const gameId = item?.metadata?.igdbId ?? item?.metadata?.igdb_id;
     const reviewId = item?.metadata?.reviewId ?? item?.metadata?.review_id;
     if (gameId && reviewId) return 'game?id=' + encodeURIComponent(gameId) + '&review=' + encodeURIComponent(reviewId);
@@ -53,10 +72,10 @@ async function card(item, request, game) {
   targetLink?.addEventListener('click', () => {
     if (itemUnread) request('notifications/' + encodeURIComponent(idOf(item)) + '/read', { method: 'PUT' }).catch(() => {});
   });
+  if (game && target) node.append(link(gameCover(game), target, 'notification-game-cover'));
   node.append(
-    game && target && link(gameCover(game), target, 'notification-game-cover'),
     el('div', { class: 'notification-card-heading' }, el('time', { class: 'muted', datetime: item.created_at || '' }, dateOf(item.created_at))),
-    el('h2', {}, item.title || 'Notificación'), el('p', {}, item.body || ''),
+    el('h2', {}, titleOf(item)), el('p', {}, bodyOf(item)),
     el('div', { class: 'notification-actions' }, targetLink, read,
       action('Eliminar', async () => {
         if (!await confirmDialog('¿Seguro que quieres eliminar esta notificación?')) return;

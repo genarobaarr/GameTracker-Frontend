@@ -2,9 +2,15 @@ import { apiBase } from '../../config.js';
 import { session } from '../domain/session.js';
 
 const allowedImageTypes = new Set(['image/jpeg', 'image/png']);
+export const MAX_IMAGE_UPLOAD_BYTES = 5 * 1024 * 1024;
+export const IMAGE_UPLOAD_HELP = 'Máximo 5 MB. Formatos permitidos: JPG o PNG.';
 
 export function isAllowedProfileImage(file) {
   return Boolean(file?.size && allowedImageTypes.has(file.type));
+}
+
+export function isImageTooLarge(file) {
+  return Boolean(file?.size > MAX_IMAGE_UPLOAD_BYTES);
 }
 
 export async function loadProtectedImage(path) {
