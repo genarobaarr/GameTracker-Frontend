@@ -113,9 +113,15 @@ async function loadFavoriteState(get, id) {
   }
 }
 
-async function loadReviews(get, id, sort = 'likes') {
+async function loadReviews(get, id, sort = 'likes', friendsOnly = false, author = '') {
   try {
-    const result = data(await get('reviews/game/' + id, { page: 1, limit: 20, sort }));
+    const result = data(await get('reviews/game/' + id, {
+      page: 1,
+      limit: 20,
+      sort,
+      ...(friendsOnly ? { friendsOnly: true } : {}),
+      ...(author ? { author } : {})
+    }));
     return {
       reviews: Array.isArray(result?.reviews) ? result.reviews : [],
       summary: result?.summary || null,
@@ -560,7 +566,7 @@ function reviewForm(id, request, go) {
   return form;
 }
 
-function reviewsSection(id, reviewState, request, go, highlightedReviewId, sort) {
+function reviewsSection(id, reviewState, request, go, highlightedReviewId, sort, reviewFilter, author) {
   const currentUserId = session.user?.authId || session.user?._id || session.user?.id || session.user?.auth_id;
   const myReview = reviewState.reviews.find(review => {
     const reviewAuthorId = review.auth_id || review.authId;
@@ -568,10 +574,16 @@ function reviewsSection(id, reviewState, request, go, highlightedReviewId, sort)
   });
   const orderedReviews = myReview ?
     [myReview, ...reviewState.reviews.filter(review => review !== myReview)] : reviewState.reviews;
+  const emptyReviewsMessage = author
+    ? `Ups, no encontramos a ning\u00fan usuario llamado "${author}" con una rese\u00f1a para este juego.`
+    : reviewFilter === 'friends'
+      ? 'No hay rese\u00f1as de tus amigos para este juego.'
+      : 'Todav\u00eda no hay rese\u00f1as para este juego.';
   const reviews = orderedReviews.length ?
     el('div', { class: 'game-reviews' }, orderedReviews.map(review =>
       reviewCard(review, request, id, go, String(review.id) === String(highlightedReviewId)))) :
     muted('Todavía no hay reseñas para este juego.');
+  if (!orderedReviews.length) reviews.textContent = emptyReviewsMessage;
   const summary = reviewState.summary && el('p', { class: 'muted review-summary' },
     ratingStars(reviewState.summary.averageRating || 0), ' · ',
     number.format(reviewState.summary.totalReviews || 0),
@@ -596,16 +608,76 @@ function reviewsSection(id, reviewState, request, go, highlightedReviewId, sort)
       if (open) target.querySelector('input, textarea, button')?.focus();
     }
   }, 'Crear reseña');
+  const filterValue = reviewFilter === 'all' ? sort : reviewFilter;
   const sortControl = el('label', { class: 'detail-review-sort' }, 'Ordenar por', el('select', {
     'aria-label': 'Ordenar reseÃ±as',
-    onchange: event => go('game?id=' + encodeURIComponent(id) + '&sort=' + event.currentTarget.value)
+    onchange: event => {
+      const params = new URLSearchParams({ sort: event.currentTarget.value, filter: reviewFilter });
+      if (reviewFilter === 'author' && author) params.set('author', author);
+      go('game?id=' + encodeURIComponent(id) + '&' + params);
+    }
   }, [
     ['likes', 'Más populares'],
     ['recent', 'Más recientes'],
     ['oldest', 'Más antiguas']
   ].map(([value, label]) => el('option', { value, selected: value === sort }, label))));
+  const filterControl = el('label', { class: 'detail-review-filter' }, 'Filtrar reseñas', el('select', {
+    'aria-label': 'Filtrar reseñas',
+    onchange: event => {
+      const value = event.currentTarget.value;
+      const sortValue = ['likes', 'recent', 'oldest'].includes(value) ? value : sort;
+      const activeFilter = ['likes', 'recent', 'oldest'].includes(value) ? 'all' : value;
+      const params = new URLSearchParams({ sort: sortValue, filter: activeFilter });
+      go('game?id=' + encodeURIComponent(id) + '&' + params);
+    }
+  }, [
+    ['all', 'Todas las reseñas'],
+    ['likes', 'MÃ¡s populares'],
+    ['recent', 'MÃ¡s recientes'],
+    ['oldest', 'MÃ¡s antiguas'],
+    ['friends', 'Mis amigos'],
+    ['author', 'Buscar por usuario']
+  ].map(([value, label]) => el('option', { value, selected: value === filterValue }, label))));
+  const filterSelect = filterControl.querySelector('select');
+  filterControl.firstChild.textContent = 'Filtrar rese\u00f1as';
+  [
+    ['all', 'Todas las rese\u00f1as'],
+    ['likes', 'M\u00e1s populares'],
+    ['recent', 'M\u00e1s recientes'],
+    ['oldest', 'M\u00e1s antiguas'],
+    ['friends', 'Mis amigos'],
+    ['author', 'Buscar por usuario']
+  ].forEach(([value, label]) => {
+    const option = filterSelect.querySelector(`option[value="${value}"]`);
+    if (option) option.textContent = label;
+  });
+  const authorSearch = reviewFilter === 'author' && el('form', {
+    class: 'detail-review-author-search',
+    onsubmit: event => {
+      event.preventDefault();
+      const value = new FormData(event.currentTarget).get('author')?.trim() || '';
+      const params = new URLSearchParams({ sort, filter: 'author' });
+      if (value) params.set('author', value);
+      go('game?id=' + encodeURIComponent(id) + '&' + params);
+    }
+  },
+    el('label', { class: 'detail-review-author-field' }, 'Usuario', el('input', {
+      name: 'author',
+      type: 'search',
+      value: author,
+      placeholder: 'Buscar por nombre de usuario',
+      autocomplete: 'off'
+    })),
+    el('button', { type: 'submit' }, 'Buscar'));
+  const reviewOptions = el('details', { class: 'review-options' },
+    el('summary', { 'aria-label': 'Ordenar y filtrar reseÃ±as' }, '•••'),
+    el('div', { class: 'review-options-panel' },
+      el('div', { class: 'detail-review-filters' }, filterControl),
+      authorSearch));
   return el('section', { class: 'panel detail-reviews' },
-    el('div', { class: 'detail-reviews-toolbar' }, sortControl, createButton, alreadyReviewed),
+    el('div', { class: 'detail-reviews-toolbar' },
+      reviewOptions,
+      createButton, alreadyReviewed),
     el('h2', {}, 'Reseñas'),
     reviewState.error && el('p', { class: 'message error' }, 'No se pudieron cargar las reseñas.'),
     summary,
@@ -616,6 +688,8 @@ function reviewsSection(id, reviewState, request, go, highlightedReviewId, sort)
 export async function gameDetail({ get, request, query, go }) {
   const id = query.get('id');
   const sort = ['likes', 'recent', 'oldest'].includes(query.get('sort')) ? query.get('sort') : 'likes';
+  const reviewFilter = ['all', 'friends', 'author'].includes(query.get('filter')) ? query.get('filter') : 'all';
+  const author = reviewFilter === 'author' ? (query.get('author') || '').trim() : '';
   const origin = new URLSearchParams();
   const term = query.get('from');
   if (term) origin.set('q', term);
@@ -626,7 +700,7 @@ export async function gameDetail({ get, request, query, go }) {
   const game = await get('games/' + id);
   const [favoriteResult, reviewsResult, similarResult] = await Promise.all([
     loadFavoriteState(get, id),
-    loadReviews(get, id, sort),
+    loadReviews(get, id, sort, reviewFilter === 'friends', author),
     loadSimilarGames(get, game, id)
   ]);
   reviewsResult.reviews = await loadReviewAuthors(get, reviewsResult.reviews);
@@ -654,5 +728,5 @@ export async function gameDetail({ get, request, query, go }) {
     el('div', { class: 'detail-similar' },
       shelf('Juegos similares', similarResult.games, term),
       similarResult.partialFailure && muted('No se pudieron consultar todos los géneros. Se muestran los resultados disponibles.')),
-    reviewsSection(id, reviewsResult, request, go, query.get('review'), sort));
+    reviewsSection(id, reviewsResult, request, go, query.get('review'), sort, reviewFilter, author));
 }

@@ -1965,6 +1965,84 @@ footer {
   font-size: .85rem;
 }
 
+.detail-review-filters {
+  display: flex;
+  align-items: end;
+  gap: .75rem;
+  flex-wrap: wrap;
+}
+
+.detail-review-filter,
+.detail-review-author-field {
+  display: grid;
+  gap: .3rem;
+  min-width: 12rem;
+  color: var(--muted);
+  font-size: .85rem;
+}
+
+.detail-review-author-search {
+  display: flex;
+  align-items: end;
+  gap: .5rem;
+  flex: 1 0 100%;
+}
+
+.detail-review-author-search button {
+  padding: .5rem .75rem;
+}
+
+.review-options {
+  position: relative;
+}
+
+.review-options summary {
+  width: 2.4rem;
+  height: 2.2rem;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--separator);
+  border-radius: .45rem;
+  color: var(--muted);
+  cursor: pointer;
+  font-weight: 700;
+  letter-spacing: .08em;
+  list-style: none;
+}
+
+.review-options summary::-webkit-details-marker {
+  display: none;
+}
+
+.review-options summary:hover,
+.review-options summary:focus-visible {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+.review-options-panel {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + .5rem);
+  left: 0;
+  display: grid;
+  gap: .75rem;
+  min-width: min(34rem, calc(100vw - 3rem));
+  padding: .85rem;
+  background: var(--surface);
+  border: 1px solid var(--separator);
+  border-radius: .55rem;
+  box-shadow: 0 .5rem 1.5rem rgb(0 0 0 / .2);
+}
+
+.review-options-panel .detail-review-filters {
+  align-items: end;
+}
+
+.review-options-panel .detail-review-author-search {
+  flex-basis: auto;
+}
+
 .create-review-button {
   align-self: end;
   padding: .55rem .85rem;

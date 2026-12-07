@@ -3,7 +3,7 @@ import { session } from '../domain/session.js';
 import { action, confirmDialog, el, link, muted, panel, title } from '../ui/components.js?v=3';
 import { forgot, login, register, reset, verify } from '../ui/views/auth.js?v=4';
 import { home } from '../ui/views/games.js?v=13';
-import { gameDetail } from '../ui/views/game-detail.js?v=30';
+import { gameDetail } from '../ui/views/game-detail.js?v=31';
 import { popularReviews, recentReviews } from '../ui/views/review-feed.js?v=4';
 import { profile } from '../ui/views/profile.js?v=26';
 import { friends } from '../ui/views/friends.js?v=2';
