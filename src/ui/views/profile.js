@@ -1,9 +1,10 @@
+import { accountActions } from './account-actions.js?v=3';
 import { data, segment } from '../../domain/api.js?v=8';
 import { session } from '../../domain/session.js';
 import { el, link, muted, title, action } from '../components.js';
 import { gameCover, shelf } from './games.js?v=5';
 import { loadProtectedImage, profileImagePath } from '../profile-image.js';
-import { reportMenu } from '../report.js';
+import { reportMenu } from '../report.js?v=3';
 import { achievementCard, loadAchievements } from './achievements.js?v=4';
 
 const date = new Intl.DateTimeFormat('es-MX', { dateStyle: 'long', timeZone: 'UTC' });
@@ -276,7 +277,10 @@ export async function profile({ get, request, query, go }) {
         formatDate(user.createdAt) && el('small', { class: 'muted' }, 'Miembro desde ' + formatDate(user.createdAt))),
       !isOwnProfile && (statusError ? muted('No se pudo consultar el estado de la amistad.') :
         friendshipActions(user, statusResult, request, go, username)),
-      !isOwnProfile && reportMenu('USER', result.authId, request),
+      !isOwnProfile && (session.user.role === 'ADMIN'
+        ? result.role !== 'ADMIN' && el('details', {}, el('summary', {}, 'Moderar cuenta'),
+          accountActions(result.authId, username, request, () => go('profile?username=' + segment(username))))
+        : reportMenu('USER', result.authId, request)),
       el('div', { class: 'profile-stats' },
         stat('Amistades', friendsCount),
         stat('Favoritos', favoritesCount),

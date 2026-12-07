@@ -3,7 +3,7 @@ import { session } from '../../domain/session.js';
 import { action, el, field, form, link, muted, title } from '../components.js';
 
 function password(label = 'Contraseña', name = 'password', autocomplete = 'new-password') {
-  const input = el('input', { name, type: 'password', minlength: 8, maxlength: 30, autocomplete, required: true, id: name });
+  const input = el('input', { name, type: 'password', minlength: autocomplete === 'current-password' ? undefined : 8, maxlength: autocomplete === 'current-password' ? undefined : 30, autocomplete, required: true, id: name });
   const toggle = action('Mostrar', () => {
     const visible = input.type === 'password';
     input.type = visible ? 'text' : 'password';

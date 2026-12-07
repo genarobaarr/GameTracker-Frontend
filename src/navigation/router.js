@@ -1,17 +1,18 @@
 import { api, segment } from '../domain/api.js?v=8';
 import { session } from '../domain/session.js';
 import { action, el, link, muted, panel, title } from '../ui/components.js';
-import { forgot, login, register, reset, verify } from '../ui/views/auth.js';
-import { home } from '../ui/views/games.js?v=7';
-import { gameDetail } from '../ui/views/game-detail.js?v=17';
+import { forgot, login, register, reset, verify } from '../ui/views/auth.js?v=2';
+import { home } from '../ui/views/games.js?v=10';
+import { gameDetail } from '../ui/views/game-detail.js?v=18';
 import { popularReviews, recentReviews } from '../ui/views/review-feed.js?v=4';
-import { profile } from '../ui/views/profile.js?v=22';
+import { profile } from '../ui/views/profile.js?v=25';
 import { friends } from '../ui/views/friends.js?v=2';
 import { leaderboards } from '../ui/views/leaderboards.js?v=5';
+
 import { themeToggle } from '../ui/theme.js';
 import { settings } from '../ui/views/settings.js?v=2';
 import { notifications } from '../ui/views/notifications.js?v=2';
-import { gameCover } from '../ui/views/games.js?v=7';
+import { gameCover } from '../ui/views/games.js?v=10';
 import { achievements } from '../ui/views/achievements.js?v=4';
 
 function notificationTarget(item) {
@@ -35,6 +36,7 @@ const routes = new Map([
   ['recent', ['Reciente', recentReviews, true]],
   ['game', ['Detalle del juego', gameDetail, true]],
   ['profile', ['Mi perfil', profile, true]],
+  ['admin', ['Administración', async ctx => (await import('../ui/views/admin.js?v=14')).admin(ctx), true]],
   ['settings', ['Configuración', settings, true]],
   ['friends', ['Amistades', friends, true]],
   ['leaderboards', ['Marcadores', leaderboards, true]],
@@ -128,6 +130,7 @@ export function startRouter(header, content) {
       el('summary', { class: 'account-menu-toggle', 'aria-label': 'Abrir menú de cuenta' }, '⋯'),
       el('div', { class: 'account-menu-panel' },
         el('p', { class: 'account-menu-user muted' }, '@' + user.username),
+        user.role === 'ADMIN' && link('Panel de administración', 'admin', 'menu-link'),
         link('Mi perfil', 'profile', 'menu-link'),
         link('Configuración', 'settings', 'menu-link'),
         link('Amistades', 'friends', 'menu-link'),
@@ -163,9 +166,10 @@ export function startRouter(header, content) {
     const query = new URLSearchParams(search);
     if (route?.[2] && !session.user) return go('login');
     if (route && !route[2] && session.user) return go('home');
+    if (key === 'admin' && session.user?.role !== 'ADMIN') return go('home');
     navigation(key, query);
     document.title = route ? route[0] + ' | GameTracker' : 'Página desconocida | GameTracker';
-    content.className = route && !['home', 'game', 'profile', 'friends', 'leaderboards', 'popular', 'recent', 'notifications', 'achievements'].includes(key) ? 'auth-layout' : 'main-layout';
+    content.className = route && !['admin', 'home', 'game', 'profile', 'friends', 'leaderboards', 'popular', 'recent', 'notifications', 'achievements'].includes(key) ? 'auth-layout' : 'main-layout';
     if (!route) {
       content.replaceChildren(title('Página desconocida'), link('Volver', session.user ? 'home' : 'login'));
       return;
@@ -185,7 +189,11 @@ export function startRouter(header, content) {
       content.replaceChildren(panel(title(route[0]), muted(error.message),
         action('Reintentar', render), (key === 'game' || query.has('q')) && link('Volver al catálogo', 'home')));
     }
-    content.focus({ preventScroll: true });
+    const composer = key === 'game' && query.get('compose') === '1' && content.querySelector('.review-composer');
+    if (composer) {
+      composer.scrollIntoView({ block: 'start' });
+      composer.querySelector('textarea, a, button')?.focus({ preventScroll: true });
+    } else content.focus({ preventScroll: true });
   }
 
   window.addEventListener('hashchange', render);

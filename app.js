@@ -1,6 +1,6 @@
 import { api } from './src/domain/api.js?v=8';
 import { session } from './src/domain/session.js';
-import { startRouter } from './src/navigation/router.js?v=36';
+import { startRouter } from './src/navigation/router.js?v=54';
 import { action, el, panel, title } from './src/ui/components.js';
 
 import { initializeTheme } from './src/ui/theme.js';

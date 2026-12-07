@@ -68,3 +68,37 @@ test('home uses internal review counts even when external featured games fail', 
 test('feed errors propagate to the router retry UI', async () => {
   await assert.rejects(recentReviews({ query: new URLSearchParams(), get: async () => { throw new Error('falló'); } }), /falló/);
 });
+
+test('home shows genre shelves, favorites, unsaved suggestions and recent review links', async () => {
+  session.user = { _id: 'viewer', emailVerified: true };
+  const seed = { igdbId: 42, name: 'Mi juego', genres: [{ name: 'Adventure' }] };
+  const other = { igdbId: 99, name: 'Juego recomendado' };
+  const responses = {
+    'reviews/games/popular': { data: { games: [], pagination: meta } },
+    'games/dashboard': { byGenre: { Action: [seed] } },
+    favorites: { data: [{ igdb_id: 42 }] },
+    'games/42': seed,
+    'reviews/user/viewer': { data: { reviews: [] } },
+    'achievements/me': { data: { achievements: [{ name: 'Crítico', metric: 'reviews', progress: 4, threshold: 5 }] } },
+    friends: { data: [{ friend_auth_id: 'friend' }] },
+    'favorites/user/friend': { data: [{ igdb_id: 33 }] },
+    'games/33': { igdbId: 33, name: 'Favorito de mi amiga' },
+    'auth/users/friend/profile': { data: { username: 'amiga' } },
+    'auth/users/user/profile': { data: { username: 'autor' } },
+    'games/by-genre/Adventure': { results: [seed, other] },
+    'reviews/recent': { data: { reviews: [review] } }
+  };
+  const nodes = await home({ query: new URLSearchParams(), get: async path => responses[path] });
+  const titles = nodes.flatMap(all).filter(n => n.tag === 'h2').map(text);
+  for (const title of ['Explorar por género', 'Mis favoritos', 'Porque guardaste Mi juego', 'La comunidad está reseñando', 'Pendientes de reseñar', 'Tu próximo logro', 'Favoritos de tus amigos']) {
+    assert.ok(titles.includes(title));
+  }
+  assert.ok(nodes.flatMap(all).some(n => n.attrs.href === '#/game?id=42&compose=1'));
+  assert.ok(nodes.flatMap(all).some(n => n.attrs.href === '#/profile?username=autor'));
+  assert.match(nodes.map(text).join(' '), /@amiga/);
+  assert.match(nodes.map(text).join(' '), /Favorito de mi amiga/);
+  assert.match(nodes.map(text).join(' '), /Te faltan: 1/);
+  const suggestions = nodes.find(n => text(n).includes('Porque guardaste'));
+  assert.deepEqual(all(suggestions).filter(n => n.tag === 'a').map(n => n.attrs.href), ['#/game?id=99']);
+  assert.ok(nodes.flatMap(all).some(n => n.attrs.href === '#/game?id=42&review=8'));
+});

@@ -1,6 +1,6 @@
 import { action, el, muted } from './components.js';
 
-const reasons = [
+export const reasons = [
   ['SPAM', 'Spam'],
   ['OFFENSIVE_CONTENT', 'Contenido ofensivo'],
   ['HARASSMENT', 'Acoso'],
@@ -18,7 +18,8 @@ export function reportMenu(targetType, targetId, request) {
   const button = el('button', { type: 'submit' }, 'Enviar reporte');
   const form = el('form', { class: 'report-form', onsubmit: async event => {
     event.preventDefault();
-    const values = new FormData(event.currentTarget);
+    const submittedForm = event.currentTarget;
+    const values = new FormData(submittedForm);
     button.disabled = true;
     try {
       await request('moderation/reports', { method: 'POST', body: {
@@ -26,7 +27,7 @@ export function reportMenu(targetType, targetId, request) {
       } });
       message.className = 'message success';
       message.textContent = 'Reporte enviado correctamente.';
-      event.currentTarget.reset();
+      submittedForm.reset();
     } catch (error) {
       message.className = 'message error';
       message.textContent = error.message;
@@ -38,6 +39,6 @@ export function reportMenu(targetType, targetId, request) {
     el('label', { class: 'field' }, 'Descripción (opcional)', el('textarea', { name: 'description', rows: 3, maxlength: 2000 })),
     button, message);
   return el('details', { class: 'report-menu' },
-    el('summary', { 'aria-label': 'Reportar contenido' }, '•••'),
+    el('summary', { 'aria-label': targetType === 'USER' ? 'Reportar perfil' : 'Reportar contenido' }, targetType === 'USER' ? 'Reportar perfil' : '•••'),
     el('div', { class: 'report-menu-panel' }, form));
 }

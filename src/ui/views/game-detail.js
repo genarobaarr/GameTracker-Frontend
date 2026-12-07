@@ -51,8 +51,13 @@ async function loadSimilarGames(get, game, id) {
 
 async function loadFavoriteState(get, id) {
   try {
-    const favorites = data(await get('favorites', { page: 1, limit: 50 }));
-    return favorites.some(favorite => String(favorite.igdb_id ?? favorite.igdbId) === String(id));
+    let page = 1;
+    while (page) {
+      const response = await get('favorites', { page, limit: 50 });
+      if (response.data.some(favorite => String(favorite.igdb_id ?? favorite.igdbId) === String(id))) return true;
+      page = response.pagination?.nextPage;
+    }
+    return false;
   } catch {
     return null;
   }
@@ -139,7 +144,15 @@ async function loadReviewAuthors(get, reviews) {
 function favoriteControls(id, initialState, request) {
   let isFavorite = initialState;
   const message = el('p', { class: 'message detail-action-message', role: 'status', 'aria-live': 'polite' });
-  const button = action(isFavorite ? 'Eliminar favorito' : 'Agregar a favoritos', async () => {
+  if (isFavorite == null) return muted('No se pudo consultar si este juego está en tus favoritos.');
+  const add = el('span', { class: 'favorite-add' }, 'Agregar a favoritos');
+  const saved = el('span', { class: 'favorite-saved' }, 'En favoritos');
+  const remove = el('span', { class: 'favorite-remove' }, 'Quitar de favoritos');
+  function updateState() {
+    button.dataset.saved = String(isFavorite);
+    button.setAttribute('aria-label', isFavorite ? 'Quitar de favoritos' : 'Agregar a favoritos');
+  }
+  const button = action([add, saved, remove], async () => {
     button.disabled = true;
     message.textContent = '';
     message.className = 'message detail-action-message';
@@ -150,7 +163,7 @@ function favoriteControls(id, initialState, request) {
         await request('favorites', { method: 'POST', body: { igdbId: Number(id) } });
       }
       isFavorite = !isFavorite;
-      button.textContent = isFavorite ? 'Eliminar favorito' : 'Agregar a favoritos';
+      updateState();
       message.className = 'message success detail-action-message';
       message.textContent = isFavorite ? 'Juego agregado a favoritos.' : 'Juego eliminado de favoritos.';
     } catch (error) {
@@ -160,6 +173,8 @@ function favoriteControls(id, initialState, request) {
       button.disabled = false;
     }
   });
+  button.classList.add('favorite-control');
+  updateState();
   return el('div', { class: 'detail-actions' }, button, message);
 }
 
