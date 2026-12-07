@@ -2,7 +2,7 @@ import { reasons } from '../report.js?v=3';
 import { accountActions, chooseAction, suspensionField } from './account-actions.js?v=3';
 import { loadProtectedImage, profileImagePath, releaseObjectUrl } from '../profile-image.js';
 import { statsDashboard } from './admin-stats.js?v=5';
-import { confirmDialog, el, field, form, link, muted, panel, title } from '../components.js?v=3';
+import { confirmDialog, el, field, form, link, muted, panel, ratingStars, title } from '../components.js?v=4';
 
 const labels = {
   DISMISS_REPORT: 'Descartar reporte', SUSPEND_USER: 'Suspender usuario', BAN_USER: 'Banear usuario',
@@ -86,7 +86,7 @@ async function reportDetail(report, get) {
       el('p', { class: 'reported-content-type' }, el('strong', {}, 'Tipo: '), kind),
       snapshot.name && el('p', {}, el('strong', {}, 'Nombre del perfil: '), snapshot.name), snapshot.title && el('p', {}, el('strong', {}, 'Título de la reseña: '), snapshot.title),
       snapshot.content && el('div', { class: 'reported-content' }, el('strong', {}, kind === 'Comentario' ? 'Texto del comentario' : 'Texto de la reseña'), el('blockquote', {}, snapshot.content)),
-      snapshot.rating != null && el('p', {}, 'Calificación: ' + snapshot.rating), evidence,
+      snapshot.rating != null && el('p', {}, 'Calificación: ', ratingStars(snapshot.rating)), evidence,
       imagePath && !evidence && muted('Imagen del contenido no disponible.'),
       !Object.keys(snapshot).length && muted('Este reporte no conserva una copia del contenido.'),
       snapshot.igdbId && link('Abrir la reseña', 'game?id=' + encodeURIComponent(snapshot.igdbId) + '&review=' + encodeURIComponent(report.target_id))),

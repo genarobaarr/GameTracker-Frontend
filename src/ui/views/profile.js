@@ -1,7 +1,7 @@
 import { accountActions } from './account-actions.js?v=3';
 import { data, segment } from '../../domain/api.js?v=8';
 import { session } from '../../domain/session.js';
-import { action, confirmDialog, el, link, muted, title } from '../components.js?v=3';
+import { action, confirmDialog, el, link, muted, ratingStars, title } from '../components.js?v=4';
 import { gameCover, shelf } from './games.js?v=5';
 import { loadProtectedImage, profileImagePath } from '../profile-image.js';
 import { reportMenu } from '../report.js?v=3';
@@ -121,7 +121,7 @@ function reviewCard(review, request) {
     el('div', { class: 'profile-review-heading' },
       el('strong', {}, review.title || 'Reseña'),
       el('div', { class: 'game-review-heading-actions' },
-        review.rating != null && el('span', { class: 'rating' }, Math.round(review.rating) + '/5'),
+        review.rating != null && ratingStars(review.rating),
         el('span', { class: 'muted' }, (review.likes_count ?? review.likesCount ?? 0) + ' likes'),
         !owner && reportMenu('REVIEW', review.id, request))),
     review.content && el('p', {}, review.content),

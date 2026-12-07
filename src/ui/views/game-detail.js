@@ -1,6 +1,6 @@
 import { data, items, segment } from '../../domain/api.js?v=8';
 import { session } from '../../domain/session.js';
-import { action, confirmDialog, el, link, muted, title } from '../components.js?v=3';
+import { action, confirmDialog, el, link, muted, ratingStars, title } from '../components.js?v=4';
 import { gameCover, shelf } from './games.js?v=5';
 import { loadProtectedImage, profileImagePath } from '../profile-image.js';
 import { reportMenu } from '../report.js';
@@ -8,6 +8,56 @@ import { reportMenu } from '../report.js';
 const date = new Intl.DateTimeFormat('es-MX', { dateStyle: 'long', timeZone: 'UTC' });
 const number = new Intl.NumberFormat('es-MX');
 const names = values => values?.map(value => value.name).filter(Boolean).join(', ');
+
+const platformIcons = [
+  ['android', './src/resources/logoAndroid.png'],
+  ['ios', './src/resources/logoIos.png'],
+  ['linux', './src/resources/logoLinux.png'],
+  ['mac', './src/resources/logoMac.png'],
+  ['microsoft', './src/resources/logoMicrosoft.png'],
+  ['playstation', './src/resources/logoPlayStation.png'],
+  ['xbox', './src/resources/logoXbox.png']
+];
+
+const genreIcons = [
+  ['adventure', './src/resources/iconoAventura.png'],
+  ['rpg', './src/resources/iconoRPG.png'],
+  ['role-playing', './src/resources/iconoRPG.png'],
+  ['racing', './src/resources/iconoRacing.png'],
+  ['shooter', './src/resources/iconoShotter.png'],
+  ['shotter', './src/resources/iconoShotter.png'],
+  ['strategy', './src/resources/iconoStrategy.png'],
+  ['tactical', './src/resources/iconoTactical.png']
+];
+
+const modeIcons = [
+  ['single', './src/resources/iconoSinglePlayer.png'],
+  ['co-operative', './src/resources/iconoCooperativo.png'],
+  ['cooperative', './src/resources/iconoCooperativo.png'],
+  ['multiplayer', './src/resources/Iconomultijugador.png']
+];
+
+const perspectiveIcons = [
+  ['bird', './src/resources/iconoBirdView.png'],
+  ['isometric', './src/resources/iconoBirdView.png']
+];
+
+function iconFor(name, icons) {
+  const normalized = String(name || '').toLowerCase();
+  const match = icons.find(([key]) => normalized.includes(key));
+  return match && el('img', { src: match[1], alt: '', 'aria-hidden': 'true', loading: 'lazy' });
+}
+
+function iconList(values, icons, listClass, itemClass) {
+  const names = values?.map(value => value.name).filter(Boolean) || [];
+  return names.length ? el('div', { class: listClass }, names.map(name =>
+    el('span', { class: itemClass }, iconFor(name, icons), el('span', {}, name)))) : null;
+}
+
+const platformList = platforms => iconList(platforms, platformIcons, 'platform-list', 'platform-item');
+const genreList = genres => iconList(genres, genreIcons, 'genre-list', 'genre-item');
+const modeList = modes => iconList(modes, modeIcons, 'mode-list', 'mode-item');
+const perspectiveList = perspectives => iconList(perspectives, perspectiveIcons, 'perspective-list', 'perspective-item');
 
 function formatDate(value) {
   const time = value ? Date.parse(value) : NaN;
@@ -213,7 +263,7 @@ function reviewCard(review, request, gameId, go, highlighted = false) {
     el('div', { class: 'game-review-heading' },
       reviewAuthor(review),
       el('div', { class: 'game-review-heading-actions' },
-        el('span', { class: 'rating' }, String(review.rating) + '/5'),
+        ratingStars(review.rating),
         owner && el('details', { class: 'review-menu' },
           el('summary', { 'aria-label': 'Opciones de tu reseña' }, '•••'),
           el('div', { class: 'review-menu-panel' }, [
@@ -257,11 +307,37 @@ function editReviewForm(review, request, gameId, go) {
       go('game?id=' + encodeURIComponent(gameId));
     } catch (error) { message.className = 'message error'; message.textContent = error.message; button.disabled = false; }
   } },
-    el('label', { class: 'field' }, 'Calificación', el('select', { name: 'rating', required: true },
-      [1, 2, 3, 4, 5].map(value => el('option', { value, selected: value === Number(review.rating) }, value + '/5')))),
+    el('label', { class: 'field' }, 'Calificación', ratingPicker(review.rating)),
     el('label', { class: 'field' }, 'Título (opcional)', el('input', { name: 'title', maxlength: 120, value: review.title || '' })),
     el('label', { class: 'field' }, 'Reseña', el('textarea', { name: 'content', rows: 5, maxlength: 5000, required: true }, review.content || '')),
     el('div', { class: 'actions' }, button, action('Cancelar', () => go('game?id=' + encodeURIComponent(gameId)), 'secondary')), message);
+}
+
+function ratingPicker(selectedValue = '') {
+  const selected = Number(selectedValue) || 0;
+  const picker = el('div', { class: 'rating-picker', role: 'radiogroup', 'aria-label': 'Calificación' });
+  const paint = (value, className) => {
+    picker.querySelectorAll('.rating-option').forEach((item, index) => {
+      item.classList.toggle(className, index < value);
+    });
+  };
+  const options = [1, 2, 3, 4, 5].map(value => {
+    const input = el('input', {
+      type: 'radio', name: 'rating', value, required: value === 1,
+      checked: value === selected, 'aria-label': value + ' de 5 estrellas'
+    });
+    const option = el('label', { class: 'rating-option' + (value <= selected ? ' is-selected' : '') },
+      input, el('span', { 'aria-hidden': 'true' }, '★'));
+    input.addEventListener('change', () => {
+      paint(value, 'is-selected');
+      paint(0, 'is-preview');
+    });
+    option.addEventListener('mouseenter', () => paint(value, 'is-preview'));
+    option.addEventListener('mouseleave', () => paint(0, 'is-preview'));
+    return option;
+  });
+  picker.append(...options);
+  return picker;
 }
 
 export function reviewLikeControls(review, request) {
@@ -439,10 +515,7 @@ function reviewForm(id, request, go) {
       button.disabled = false;
     }
   } },
-    el('label', { class: 'field' }, 'Calificación',
-      el('select', { name: 'rating', required: true },
-        el('option', { value: '', disabled: true, selected: true }, 'Selecciona una calificación'),
-        [1, 2, 3, 4, 5].map(value => el('option', { value }, value + '/5')))),
+    el('label', { class: 'field' }, 'Calificación', ratingPicker()),
     el('label', { class: 'field' }, 'Título (opcional)',
       el('input', { name: 'title', maxlength: 120 })),
     el('label', { class: 'field' }, 'Reseña',
@@ -455,18 +528,41 @@ function reviewForm(id, request, go) {
 }
 
 function reviewsSection(id, reviewState, request, go, highlightedReviewId, sort) {
-  const myReview = reviewState.reviews.find(review => review.auth_id === session.user.authId);
-  const reviews = reviewState.reviews.length ?
-    el('div', { class: 'game-reviews' }, reviewState.reviews.map(review =>
+  const currentUserId = session.user?.authId || session.user?._id || session.user?.id || session.user?.auth_id;
+  const myReview = reviewState.reviews.find(review => {
+    const reviewAuthorId = review.auth_id || review.authId;
+    return reviewAuthorId && currentUserId && String(reviewAuthorId) === String(currentUserId);
+  });
+  const orderedReviews = myReview ?
+    [myReview, ...reviewState.reviews.filter(review => review !== myReview)] : reviewState.reviews;
+  const reviews = orderedReviews.length ?
+    el('div', { class: 'game-reviews' }, orderedReviews.map(review =>
       reviewCard(review, request, id, go, String(review.id) === String(highlightedReviewId)))) :
     muted('Todavía no hay reseñas para este juego.');
   const summary = reviewState.summary && el('p', { class: 'muted review-summary' },
-    number.format(reviewState.summary.averageRating || 0) + '/5 · ' +
-      number.format(reviewState.summary.totalReviews || 0) +
-      (reviewState.summary.totalReviews === 1 ? ' reseña' : ' reseñas'));
+    ratingStars(reviewState.summary.averageRating || 0), ' · ',
+    number.format(reviewState.summary.totalReviews || 0),
+    reviewState.summary.totalReviews === 1 ? ' reseña' : ' reseñas');
   const composer = myReview ?
     el('p', { class: 'message success' }, 'Ya publicaste una reseña para este juego.') :
     reviewForm(id, request, go);
+  composer.hidden = true;
+  composer.classList.add('review-form-hidden');
+  const alreadyReviewed = myReview && el('p', {
+    class: 'message success review-create-message', hidden: true
+  }, 'Ya publicaste una reseÃ±a para este juego.');
+  if (alreadyReviewed) alreadyReviewed.textContent = 'Ya publicaste una reseña para este juego.';
+  const createButton = el('button', {
+    type: 'button', class: 'create-review-button', 'aria-expanded': 'false',
+    onclick: () => {
+      const target = myReview ? alreadyReviewed : composer;
+      const open = target.classList.contains('review-form-hidden') || target.hidden;
+      target.hidden = !open;
+      target.classList.toggle('review-form-hidden', !open);
+      createButton.setAttribute('aria-expanded', String(open));
+      if (open) target.querySelector('input, textarea, button')?.focus();
+    }
+  }, 'Crear reseña');
   const sortControl = el('label', { class: 'detail-review-sort' }, 'Ordenar por', el('select', {
     'aria-label': 'Ordenar reseÃ±as',
     onchange: event => go('game?id=' + encodeURIComponent(id) + '&sort=' + event.currentTarget.value)
@@ -476,7 +572,7 @@ function reviewsSection(id, reviewState, request, go, highlightedReviewId, sort)
     ['oldest', 'Más antiguas']
   ].map(([value, label]) => el('option', { value, selected: value === sort }, label))));
   return el('section', { class: 'panel detail-reviews' },
-    el('div', { class: 'detail-reviews-toolbar' }, sortControl),
+    el('div', { class: 'detail-reviews-toolbar' }, sortControl, createButton, alreadyReviewed),
     el('h2', {}, 'Reseñas'),
     reviewState.error && el('p', { class: 'message error' }, 'No se pudieron cargar las reseñas.'),
     summary,
@@ -503,16 +599,12 @@ export async function gameDetail({ get, request, query, go }) {
   reviewsResult.reviews = await loadReviewAuthors(get, reviewsResult.reviews);
   const facts = [
     ['Fecha de lanzamiento', formatDate(game.firstReleaseDate)],
-    ['Puntuación de usuarios', score(game.rating, game.ratingCount)],
-    ['Puntuación general', score(game.totalRating, game.totalRatingCount)],
-    ['Géneros', names(game.genres)],
-    ['Plataformas', names(game.platforms)],
-    ['Modos de juego', names(game.gameModes)],
-    ['Perspectivas', names(game.playerPerspectives)],
+    ['Géneros', genreList(game.genres)],
+    ['Plataformas', platformList(game.platforms)],
+    ['Modos de juego', modeList(game.gameModes)],
+    ['Perspectivas', perspectiveList(game.playerPerspectives)],
     ['Estudios desarrolladores', names(game.developers)],
     ['Distribuidoras', names(game.publishers)],
-    ['ID de IGDB', String(game.igdbId ?? id)],
-    ['Última sincronización', formatDate(game.lastSyncedAt)]
   ];
   return el('article', { class: 'game-detail' },
     back,
@@ -522,7 +614,7 @@ export async function gameDetail({ get, request, query, go }) {
         favoriteControls(id, favoriteResult, request),
         el('dl', { class: 'game-facts' }, facts.filter(([, value]) => value).map(([label, value]) =>
           el('div', {}, el('dt', {}, label), el('dd', {}, value)))),
-        igdbLink(game.url))),
+        )),
     el('section', { class: 'panel detail-copy' }, el('h2', {}, 'Sinopsis'),
       game.summary ? el('p', {}, game.summary) : muted('Sin sinopsis disponible.'),
       game.storyline && el('h2', {}, 'Historia'), game.storyline && el('p', {}, game.storyline)),

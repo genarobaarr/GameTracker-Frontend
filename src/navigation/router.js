@@ -1,16 +1,16 @@
 import { api, segment } from '../domain/api.js?v=8';
 import { session } from '../domain/session.js';
 import { action, confirmDialog, el, link, muted, panel, title } from '../ui/components.js?v=3';
-import { forgot, login, register, reset, verify } from '../ui/views/auth.js?v=2';
-import { home } from '../ui/views/games.js?v=12';
-import { gameDetail } from '../ui/views/game-detail.js?v=18';
+import { forgot, login, register, reset, verify } from '../ui/views/auth.js?v=3';
+import { home } from '../ui/views/games.js?v=13';
+import { gameDetail } from '../ui/views/game-detail.js?v=30';
 import { popularReviews, recentReviews } from '../ui/views/review-feed.js?v=4';
 import { profile } from '../ui/views/profile.js?v=25';
 import { friends } from '../ui/views/friends.js?v=2';
 import { leaderboards } from '../ui/views/leaderboards.js?v=5';
 
 import { themeToggle } from '../ui/theme.js';
-import { settings } from '../ui/views/settings.js?v=2';
+import { settings } from '../ui/views/settings.js?v=4';
 import { notifications } from '../ui/views/notifications.js?v=2';
 import { gameCover } from '../ui/views/games.js?v=12';
 import { achievements } from '../ui/views/achievements.js?v=4';
@@ -132,7 +132,7 @@ export function startRouter(header, content) {
         el('p', { class: 'account-menu-user muted' }, '@' + user.username),
         user.role === 'ADMIN' && link('Panel de administración', 'admin', 'menu-link'),
         link('Mi perfil', 'profile', 'menu-link'),
-        link('Configuración', 'settings', 'menu-link'),
+        link('Configuración de perfil y cuenta', 'settings', 'menu-link'),
         link('Amistades', 'friends', 'menu-link'),
         link('Marcadores', 'leaderboards', 'menu-link'),
         link('Mis logros', 'achievements', 'menu-link'),

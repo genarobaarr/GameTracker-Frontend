@@ -14,6 +14,12 @@ export const muted = text => el('p', { class: 'muted' }, text);
 export const title = text => el('h1', {}, text);
 export const panel = (...children) => el('section', { class: 'panel' }, children);
 
+export function ratingStars(value, className = 'rating-stars') {
+  const rating = Math.max(0, Math.min(5, Math.round(Number(value) || 0)));
+  return el('span', { class: className, role: 'img', 'aria-label': rating + ' de 5 estrellas' },
+    el('span', { 'aria-hidden': 'true' }, '★'.repeat(rating) + '☆'.repeat(5 - rating)));
+}
+
 export function confirmDialog(message, { title = 'Confirmar acción', confirmLabel = 'Confirmar', cancelLabel = 'Cancelar' } = {}) {
   return new Promise(resolve => {
     const cancel = el('button', { type: 'button', class: 'secondary' }, cancelLabel);

@@ -15,6 +15,24 @@ function password(label = 'Contraseña', name = 'password', autocomplete = 'new-
   return el('div', { class: 'field' }, el('label', { for: name }, label), el('div', { class: 'password-input' }, input, toggle));
 }
 
+function registrationPasswords() {
+  const passwordInput = el('input', { name: 'password', type: 'password', minlength: 8, maxlength: 30, autocomplete: 'new-password', required: true, id: 'password' });
+  const confirmationInput = el('input', { name: 'confirmation', type: 'password', minlength: 8, maxlength: 30, autocomplete: 'new-password', required: true, id: 'confirmation' });
+  const toggle = action('Mostrar', () => {
+    const visible = passwordInput.type === 'password';
+    passwordInput.type = visible ? 'text' : 'password';
+    confirmationInput.type = visible ? 'text' : 'password';
+    toggle.textContent = visible ? 'Ocultar' : 'Mostrar';
+    toggle.setAttribute('aria-label', visible ? 'Ocultar contraseñas' : 'Mostrar contraseñas');
+  });
+  toggle.setAttribute('aria-label', 'Mostrar contraseñas');
+  toggle.setAttribute('aria-controls', 'password confirmation');
+  return el('div', { class: 'registration-passwords' },
+    el('div', { class: 'field' }, el('label', { for: 'password' }, 'Contraseña'), passwordInput),
+    el('div', { class: 'field' }, el('label', { for: 'confirmation' }, 'Confirmar contraseña'), confirmationInput),
+    toggle);
+}
+
 const email = () => field('Correo electrónico', 'email', { type: 'email', autocomplete: 'email', maxlength: 254, required: true });
 const code = () => field('Código de seis dígitos', 'code', { autocomplete: 'one-time-code', inputmode: 'numeric',
   pattern: '[0-9]{6}', maxlength: 6, required: true });
@@ -28,20 +46,17 @@ export function login(context) {
   el('div', { class: 'auth-links' }, link('¿Olvidaste tu contraseña?', 'forgot'), link('Crear una cuenta', 'register')));
 }
 
-export function register() {
-  const feedback = el('div', { hidden: true });
+export function register(context) {
   const signup = form('Registrarme', async ({ confirmation, ...values }) => {
     if (values.password !== confirmation) throw new Error('Las contraseñas deben coincidir.');
     const result = await api('auth/register', { method: 'POST', body: values, auth: false });
-    signup.hidden = true;
-    feedback.hidden = false;
-    feedback.replaceChildren(el('p', { role: 'status' }, result.verification?.message || 'Cuenta creada.'),
-      link('Iniciar sesión con mi cuenta', 'login'));
-    feedback.querySelector('a').focus();
+    const auth = result?.token && result?.user ? result :
+      await api('auth/login', { method: 'POST', body: { email: values.email, password: values.password }, auth: false });
+    session.set(auth);
+    context.go('home');
   }, field('Nombre de usuario', 'username', { autocomplete: 'username', minlength: 3, maxlength: 25, required: true }),
-  field('Nombre', 'name', { autocomplete: 'name', required: true }), email(), password(),
-  password('Confirmar contraseña', 'confirmation'));
-  return card('Crear cuenta', signup, feedback, link('Volver al acceso', 'login'));
+  field('Nombre', 'name', { autocomplete: 'name', required: true }), email(), registrationPasswords());
+  return card('Crear cuenta', signup, link('Volver al acceso', 'login'));
 }
 
 export function forgot() {

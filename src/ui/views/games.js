@@ -1,6 +1,6 @@
 import { data, items, segment } from '../../domain/api.js?v=8';
 import { session } from '../../domain/session.js';
-import { action, el, link, muted } from '../components.js';
+import { action, el, link, muted, ratingStars } from '../components.js';
 import { loadProtectedImage, profileImagePath, releaseObjectUrl } from '../profile-image.js';
 import { achievementCard, loadAchievements } from './achievements.js';
 import { pageNumber, pagination } from '../pagination.js';
@@ -135,7 +135,7 @@ export async function home({ get, query }) {
 }
 
 async function genreExplorer(get) {
-  const labels = { Action: 'Acción', Adventure: 'Aventura', RPG: 'RPG', Strategy: 'Estrategia' };
+  const labels = { Shooter: 'Shooter', Adventure: 'Aventura', RPG: 'RPG', Strategy: 'Estrategia' };
   const defaultGenre = 'RPG';
   const genres = Object.keys(labels);
   const { byGenre } = await get('games/dashboard', { genres: genres.join(','), limit: 12 });
@@ -253,7 +253,7 @@ async function communityReviews(get) {
       link([gameCover(game), el('strong', {}, game.name || review.game?.name || 'Juego ' + id)],
         'game?id=' + segment(id) + '&review=' + segment(review.id), 'home-review-game'),
       await userCard(author || { name: 'Usuario de GameTracker' }),
-      el('p', {}, el('strong', {}, review.rating + '/5'), review.title && ' · ' + review.title),
+      el('p', {}, ratingStars(review.rating), review.title && ' · ' + review.title),
       el('p', { class: 'case-excerpt' }, review.content));
   }));
   return el('section', { class: 'shelf' }, el('h2', {}, 'La comunidad está reseñando'),

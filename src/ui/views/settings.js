@@ -20,6 +20,10 @@ function password(label, name, autocomplete = 'current-password') {
   return field(label, name, { type: 'password', minlength: 8, maxlength: 30, autocomplete, required: true });
 }
 
+function editor(label, content) {
+  return el('details', { class: 'settings-editor' }, el('summary', {}, label), content);
+}
+
 function photoForm(request, go) {
   const message = el('p', { class: 'message', role: 'status', 'aria-live': 'polite' });
   const input = el('input', { name: 'image', type: 'file', accept: 'image/jpeg,image/png', required: true });
@@ -61,10 +65,20 @@ export async function settings({ request, go }) {
     if (newPassword !== confirmation) throw new Error('Las contraseñas deben coincidir.');
     return (await request('auth/change-password', { method: 'PUT', body: { currentPassword, newPassword } })).message || 'Contraseña actualizada.';
   }, password('Contraseña actual', 'currentPassword'), password('Nueva contraseña', 'newPassword', 'new-password'), password('Confirmar contraseña', 'confirmation', 'new-password'));
+  const currentImage = await loadProtectedImage(profileImagePath(session.user));
+  const currentPhoto = currentImage
+    ? el('img', { class: 'settings-current-photo', src: currentImage, alt: 'Fotografía de perfil actual' })
+    : el('p', { class: 'settings-current-value' }, 'No tienes una fotografía de perfil configurada.');
   return el('article', { class: 'settings-page' }, link('Volver al catálogo', 'home'), panel(title('Configuración'),
     await accountHeader(),
-    el('section', { class: 'profile-section' }, el('h2', {}, 'Nombre de usuario'), usernameForm),
-    el('section', { class: 'profile-section' }, el('h2', {}, 'Fotografía de perfil'), photoForm(request, go)),
+    el('section', { class: 'profile-section' }, el('h2', {}, 'Nombre de usuario'),
+      el('p', { class: 'settings-current-value' }, '@' + session.user.username),
+      editor('Editar nombre de usuario', usernameForm)),
+    el('section', { class: 'profile-section' }, el('h2', {}, 'Fotografía de perfil'),
+      currentPhoto,
+      editor('Editar fotografía', photoForm(request, go))),
     el('section', { class: 'profile-section' }, el('h2', {}, 'Verificar correo electrónico'), verification),
-    el('section', { class: 'profile-section' }, el('h2', {}, 'Cambiar contraseña de acceso'), passwordChange)));
+    el('section', { class: 'profile-section' }, el('h2', {}, 'Cambiar contraseña de acceso'),
+      el('p', { class: 'settings-current-value' }, 'Mantén tu cuenta protegida con una contraseña segura.'),
+      editor('Cambiar contraseña', passwordChange))));
 }
